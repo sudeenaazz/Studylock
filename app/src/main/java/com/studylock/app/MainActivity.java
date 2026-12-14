@@ -32,17 +32,48 @@ public class MainActivity extends Activity {
     private int background = Color.rgb(8, 8, 25);
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+protected void onCreate(Bundle savedInstanceState) {
+    super.onCreate(savedInstanceState);
 
-        prefs = getSharedPreferences("StudyLock", MODE_PRIVATE);
+    bildirimKanaliOlustur();
 
-        selected.addAll(prefs.getStringSet(
-            "selectedApps", new HashSet<>()));
+    if (Build.VERSION.SDK_INT >= 33) {
+        requestPermissions(
+            new String[]{
+                "android.permission.POST_NOTIFICATIONS"
+            },
+            100
+        );
+    }
 
-        createLayout();
-        showHome();
-        restoreTimer();
+    prefs = getSharedPreferences("StudyLock", MODE_PRIVATE);
+
+    selected.addAll(prefs.getStringSet(
+        "selectedApps", new HashSet<>()));
+
+    createLayout();
+    showHome();
+    restoreTimer();
+}private void bildirimKanaliOlustur() {
+    if (Build.VERSION.SDK_INT >= 26) {
+
+        NotificationChannel kanal =
+            new NotificationChannel(
+                "studylock",
+                "StudyLock Bildirimleri",
+                NotificationManager.IMPORTANCE_HIGH
+            );
+
+        kanal.setDescription(
+            "Ders çalışma ve günlük rapor bildirimleri"
+        );
+
+        NotificationManager manager =
+            getSystemService(NotificationManager.class);
+
+        manager.createNotificationChannel(kanal);
+    }
+    }
     }
 
     private int dp(float value) {
@@ -85,6 +116,21 @@ public class MainActivity extends Activity {
         l.setOrientation(LinearLayout.HORIZONTAL);
         l.setGravity(Gravity.CENTER_VERTICAL);
         return l;
+    }
+    private void bildirimKanaliOlustur() {
+    if (android.os.Build.VERSION.SDK_INT >= 26) {
+        android.app.NotificationChannel kanal =
+            new android.app.NotificationChannel(
+                "studylock",
+                "StudyLock Bildirimleri",
+                android.app.NotificationManager.IMPORTANCE_HIGH
+            );
+
+        android.app.NotificationManager manager =
+            getSystemService(android.app.NotificationManager.class);
+
+        manager.createNotificationChannel(kanal);
+    }
     }
 
     private void createLayout() {

@@ -1,244 +1,381 @@
 
 package com.studylock.app;
 
-import android.app.Activity;
-import android.app.AlertDialog;
-import android.os.Bundle;
-import android.os.CountDownTimer;
-import android.content.Intent;
-import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
+import android.app.*;
+import android.os.*;
+import android.content.*;
+import android.content.pm.*;
 import android.graphics.Color;
 import android.view.Gravity;
+import android.view.accessibility.AccessibilityManager;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
-import android.graphics.Typeface;
+import android.provider.Settings;
+import android.net.Uri;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.text.SimpleDateFormat;
+import java.util.*;
 
 public class MainActivity extends Activity {
 
-    private TextView timerText, statusText;
+    private TextView timerText, statusText, statsText;
+    private EditText durationInput;
     private CountDownTimer timer;
-    private Button startButton, breakButton;
-
-    private long remaining = 25 * 60 * 1000L;
+    private long endTime = 0;
     private SharedPreferences prefs;
+    private final List<String> names = new ArrayList<>();
+    private final List<String> packages = new ArrayList<>();
+    private final Set<String> selected = new HashSet<>();
 
-    private final List<String> appNames = new ArrayList<>();
-    private final List<String> appPackages = new ArrayList<>();
-    private final Set<String> selectedApps = new HashSet<>();
+    private static final String PREF = "StudyLock";
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
 
-        prefs = getSharedPreferences("StudyLock", MODE_PRIVATE);
-        selectedApps.addAll(
-            prefs.getStringSet("selectedApps", new HashSet<>())
-        );
+        prefs = getSharedPreferences(PREF, MODE_PRIVATE);
+        selected.addAll(prefs.getStringSet(
+            "selectedApps", new HashSet<>()));
 
+        createNotificationChannel();
+        scheduleDailyReport();
+        requestNotificationPermission();
         createScreen();
+        restoreTimer();
+        updateStats();
     }
 
     private void createScreen() {
-
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setGravity(Gravity.CENTER);
-        layout.setPadding(28, 28, 28, 28);
-        layout.setBackgroundColor(Color.rgb(18, 20, 35));
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(1);
+        root.setGravity(Gravity.CENTER);
+        root.setPadding(24, 30, 24, 30);
+        root.setBackgroundColor(Color.rgb(18,20,35));
 
         TextView title = new TextView(this);
         title.setText("STUDYLOCK");
-        title.setTextSize(32);
-        title.setTypeface(null, Typeface.BOLD);
+        title.setTextSize(30);
         title.setTextColor(Color.WHITE);
         title.setGravity(Gravity.CENTER);
+        root.addView(title);
 
         statusText = new TextView(this);
-        statusText.setText("Bugün kendine odaklan!");
         statusText.setTextColor(Color.LTGRAY);
-        statusText.setTextSize(18);
+        statusText.setTextSize(17);
         statusText.setGravity(Gravity.CENTER);
+        root.addView(statusText);
 
         timerText = new TextView(this);
-        timerText.setText("25:00");
         timerText.setTextColor(Color.WHITE);
-        timerText.setTextSize(54);
+        timerText.setTextSize(55);
         timerText.setGravity(Gravity.CENTER);
+        root.addView(timerText);
 
-        startButton = new Button(this);
-        startButton.setText("25 Dakika Çalış");
+        durationInput = new EditText(this);
+        durationInput.setSingleLine(true);
+        durationInput.setInputType(2);
+        durationInput.setHint("Çalışma süresi (dakika)");
+        durationInput.setTextColor(Color.WHITE);
+        durationInput.setHintTextColor(Color.LTGRAY);
+        durationInput.setText("25");
+        root.addView(durationInput);
 
-        breakButton = new Button(this);
-        breakButton.setText("15 Dakika Mola");
+        Button apps = button("Engellenecek Uygulamaları Seç");
+        Button start = button("Çalışmayı Başlat");
+        Button stop = button("Seansı Bitir");
+        Button accessibility = button("Engelleme İznini Aç");
 
-        Button appsButton = new Button(this);
-        appsButton.setText("Uygulamalarımı Seç");
+        statsText = new TextView(this);
+        statsText.setTextColor(Color.WHITE);
+        statsText.setTextSize(16);
+        statsText.setGravity(Gravity.CENTER);
 
-        Button stopButton = new Button(this);
-        stopButton.setText("Seansı Bitir");
+        root.addView(apps);
+        root.addView(start);
+        root.addView(stop);
+        root.addView(accessibility);
+        root.addView(statsText);
 
-        layout.addView(title);
-        addSpace(layout, 25);
-        layout.addView(statusText);
-        addSpace(layout, 20);
-        layout.addView(timerText);
-        addSpace(layout, 25);
-        layout.addView(startButton);
-        layout.addView(breakButton);
-        layout.addView(appsButton);
-        layout.addView(stopButton);
+        setContentView(root);
 
-        setContentView(layout);
+        apps.setOnClickListener(v -> showApps());
+        start.setOnClickListener(v -> startStudy());
+        stop.setOnClickListener(v -> stopStudy());
 
-        startButton.setOnClickListener(v ->
-            startTimer(25 * 60 * 1000L, true)
-        );
-
-        breakButton.setOnClickListener(v ->
-            startTimer(15 * 60 * 1000L, false)
-        );
-
-        stopButton.setOnClickListener(v -> stopTimer());
-
-        appsButton.setOnClickListener(v -> showApps());
+        accessibility.setOnClickListener(v ->
+            startActivity(new Intent(
+                Settings.ACTION_ACCESSIBILITY_SETTINGS)));
     }
 
-    private void addSpace(LinearLayout layout, int height) {
-        Space space = new Space(this);
-        layout.addView(space,
-            new LinearLayout.LayoutParams(1, height));
-    }
-
-    private void startTimer(long duration, boolean work) {
-
-        if (timer != null) timer.cancel();
-
-        startButton.setEnabled(false);
-        breakButton.setEnabled(false);
-
-        statusText.setText(
-            work ? "ODAKLANMA ZAMANI" : "MOLA ZAMANI"
-        );
-
-        timer = new CountDownTimer(duration, 1000) {
-
-            @Override
-            public void onTick(long millis) {
-                remaining = millis;
-
-                long minutes = millis / 60000;
-                long seconds = (millis % 60000) / 1000;
-
-                timerText.setText(
-                    String.format("%02d:%02d", minutes, seconds)
-                );
-            }
-
-            @Override
-            public void onFinish() {
-                remaining = 0;
-                timerText.setText("00:00");
-                statusText.setText("Süre tamamlandı!");
-
-                startButton.setEnabled(true);
-                breakButton.setEnabled(true);
-
-                Toast.makeText(
-                    MainActivity.this,
-                    "Seans tamamlandı!",
-                    Toast.LENGTH_LONG
-                ).show();
-            }
-        }.start();
-    }
-
-    private void stopTimer() {
-
-        if (timer != null) timer.cancel();
-
-        remaining = 25 * 60 * 1000L;
-
-        timerText.setText("25:00");
-        statusText.setText("Seans durduruldu.");
-
-        startButton.setEnabled(true);
-        breakButton.setEnabled(true);
+    private Button button(String text) {
+        Button b = new Button(this);
+        b.setText(text);
+        return b;
     }
 
     private void showApps() {
-
-        appNames.clear();
-        appPackages.clear();
+        names.clear();
+        packages.clear();
 
         Intent intent = new Intent(Intent.ACTION_MAIN);
         intent.addCategory(Intent.CATEGORY_LAUNCHER);
 
         PackageManager pm = getPackageManager();
-        List<ResolveInfo> installed =
+
+        List<ResolveInfo> list =
             pm.queryIntentActivities(intent, 0);
 
-        for (ResolveInfo info : installed) {
+        for (ResolveInfo info : list) {
+            String pkg = info.activityInfo.packageName;
 
-            String name = info.loadLabel(pm).toString();
-            String packageName =
-                info.activityInfo.packageName;
+            if (pkg.equals(getPackageName())) continue;
 
-            if (packageName.equals(getPackageName())) continue;
-
-            appNames.add(name);
-            appPackages.add(packageName);
+            names.add(info.loadLabel(pm).toString());
+            packages.add(pkg);
         }
 
-        boolean[] checked = new boolean[appNames.size()];
+        boolean[] checked = new boolean[packages.size()];
 
-        for (int i = 0; i < appPackages.size(); i++) {
-            checked[i] = selectedApps.contains(appPackages.get(i));
+        for (int i = 0; i < packages.size(); i++) {
+            checked[i] = selected.contains(packages.get(i));
         }
 
-        AlertDialog.Builder builder =
-            new AlertDialog.Builder(this);
+        new AlertDialog.Builder(this)
+            .setTitle("Engellenecek uygulamalar")
+            .setMultiChoiceItems(
+                names.toArray(new String[0]),
+                checked,
+                (dialog, which, value) -> {
+                    String pkg = packages.get(which);
+                    if (value) selected.add(pkg);
+                    else selected.remove(pkg);
+                })
+            .setPositiveButton("Kaydet", (d, w) -> {
+                prefs.edit().putStringSet(
+                    "selectedApps", new HashSet<>(selected)
+                ).apply();
 
-        builder.setTitle("Engellenecek uygulamaları seç");
+                Toast.makeText(this,
+                    "Uygulamalar kaydedildi.",
+                    Toast.LENGTH_SHORT).show();
+            })
+            .setNegativeButton("İptal", null)
+            .show();
+    }
 
-        builder.setMultiChoiceItems(
-            appNames.toArray(new String[0]),
-            checked,
-            (dialog, which, isChecked) -> {
-                String pkg = appPackages.get(which);
+    private void startStudy() {
+        String value = durationInput.getText().toString().trim();
 
-                if (isChecked) selectedApps.add(pkg);
-                else selectedApps.remove(pkg);
+        if (value.isEmpty()) {
+            Toast.makeText(this, "Süre gir.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        int minutes;
+        try {
+            minutes = Integer.parseInt(value);
+        } catch (Exception e) {
+            return;
+        }
+
+        if (minutes < 1 || minutes > 240) {
+            Toast.makeText(this,
+                "1 ile 240 dakika arasında süre seç.",
+                Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        if (selected.isEmpty()) {
+            Toast.makeText(this,
+                "Önce engellenecek uygulamaları seç.",
+                Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        if (timer != null) timer.cancel();
+
+        long now = System.currentTimeMillis();
+        long duration = minutes * 60 * 1000L;
+        endTime = now + duration;
+
+        prefs.edit()
+            .putLong("focus_end", endTime)
+            .putLong("session_start", now)
+            .putBoolean("session_recorded", false)
+            .apply();
+
+        statusText.setText("ODAKLANMA ZAMANI");
+        startCountdown(duration);
+    }
+
+    private void restoreTimer() {
+        endTime = prefs.getLong("focus_end", 0);
+
+        if (endTime > System.currentTimeMillis()) {
+            startCountdown(endTime - System.currentTimeMillis());
+        } else {
+            endTime = 0;
+            timerText.setText("00:00");
+            statusText.setText("Yeni bir çalışma seansı başlat.");
+        }
+    }
+
+    private void startCountdown(long duration) {
+        if (timer != null) timer.cancel();
+
+        timer = new CountDownTimer(duration, 1000) {
+            public void onTick(long millis) {
+                long min = millis / 60000;
+                long sec = (millis % 60000) / 1000;
+                timerText.setText(String.format(
+                    Locale.getDefault(), "%02d:%02d", min, sec));
             }
+
+            public void onFinish() {
+                finishSession(true);
+            }
+        }.start();
+    }
+
+    private void stopStudy() {
+        if (endTime == 0) return;
+        finishSession(false);
+    }
+
+    private void finishSession(boolean completed) {
+        if (timer != null) {
+            timer.cancel();
+            timer = null;
+        }
+
+        long start = prefs.getLong("session_start", 0);
+        long end = System.currentTimeMillis();
+
+        if (!prefs.getBoolean("session_recorded", false)) {
+            long minutes = Math.max(0, (end - start) / 60000);
+
+            if (minutes > 0) {
+                String today = todayKey();
+                int old = prefs.getInt(today + "_minutes", 0);
+                int sessions = prefs.getInt(today + "_sessions", 0);
+
+                prefs.edit()
+                    .putInt(today + "_minutes", old + (int) minutes)
+                    .putInt(today + "_sessions", sessions + 1)
+                    .putBoolean("session_recorded", true)
+                    .apply();
+            }
+        }
+
+        prefs.edit().putLong("focus_end", 0).apply();
+        endTime = 0;
+
+        timerText.setText("00:00");
+        statusText.setText(completed ?
+            "Tebrikler! Seans tamamlandı." :
+            "Seans sonlandırıldı.");
+
+        updateStats();
+
+        showNotification(
+            "StudyLock",
+            completed ? "Çalışma süren tamamlandı!" :
+                        "Çalışma seansın sona erdi."
+        );
+    }
+
+    private String todayKey() {
+        return new SimpleDateFormat(
+            "yyyyMMdd", Locale.getDefault()
+        ).format(new Date());
+    }
+
+    private void updateStats() {
+        String key = todayKey();
+        int minutes = prefs.getInt(key + "_minutes", 0);
+        int sessions = prefs.getInt(key + "_sessions", 0);
+
+        statsText.setText(
+            "\nBUGÜNKÜ ÇALIŞMAN\n" +
+            "Toplam: " + minutes + " dakika\n" +
+            "Seans sayısı: " + sessions
+        );
+    }
+
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel channel =
+                new NotificationChannel(
+                    "studylock",
+                    "StudyLock Bildirimleri",
+                    NotificationManager.IMPORTANCE_DEFAULT
+                );
+
+            getSystemService(NotificationManager.class)
+                .createNotificationChannel(channel);
+        }
+    }
+
+    private void requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(
+                "android.permission.POST_NOTIFICATIONS"
+            ) != PackageManager.PERMISSION_GRANTED) {
+
+            requestPermissions(
+                new String[]{"android.permission.POST_NOTIFICATIONS"},
+                100
+            );
+        }
+    }
+
+    private void showNotification(String title, String message) {
+        Notification.Builder builder;
+
+        if (Build.VERSION.SDK_INT >= 26)
+            builder = new Notification.Builder(this, "studylock");
+        else
+            builder = new Notification.Builder(this);
+
+        builder.setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setAutoCancel(true);
+
+        getSystemService(NotificationManager.class)
+            .notify((int) System.currentTimeMillis(), builder.build());
+    }
+
+    private void scheduleDailyReport() {
+        Calendar calendar = Calendar.getInstance();
+        calendar.set(Calendar.HOUR_OF_DAY, 21);
+        calendar.set(Calendar.MINUTE, 0);
+        calendar.set(Calendar.SECOND, 0);
+
+        if (calendar.getTimeInMillis() <= System.currentTimeMillis())
+            calendar.add(Calendar.DAY_OF_YEAR, 1);
+
+        Intent intent = new Intent(this, DailyReportReceiver.class);
+
+        PendingIntent pending = PendingIntent.getBroadcast(
+            this, 21, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT |
+            PendingIntent.FLAG_IMMUTABLE
         );
 
-        builder.setPositiveButton("Kaydet", (dialog, which) -> {
-            prefs.edit()
-                .putStringSet(
-                    "selectedApps",
-                    new HashSet<>(selectedApps)
-                )
-                .apply();
+        AlarmManager alarm =
+            (AlarmManager) getSystemService(ALARM_SERVICE);
 
-            Toast.makeText(
-                this,
-                "Seçimler kaydedildi.",
-                Toast.LENGTH_SHORT
-            ).show();
-        });
-
-        builder.setNegativeButton("İptal", null);
-        builder.show();
+        alarm.setInexactRepeating(
+            AlarmManager.RTC_WAKEUP,
+            calendar.getTimeInMillis(),
+            AlarmManager.INTERVAL_DAY,
+            pending
+        );
     }
 
     @Override
     protected void onDestroy() {
-        if (timer != null) timer.cancel();
         super.onDestroy();
     }
 }

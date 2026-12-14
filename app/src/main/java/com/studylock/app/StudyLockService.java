@@ -3,48 +3,57 @@ package com.studylock.app;
 
 import android.accessibilityservice.AccessibilityService;
 import android.view.accessibility.AccessibilityEvent;
+import android.content.Intent;
 import android.content.SharedPreferences;
 
-import java.util.HashSet;
 import java.util.Set;
 
 public class StudyLockService extends AccessibilityService {
 
-    private long lastBlock = 0;
+    private boolean launching = false;
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
 
-        if (event == null ||
-            event.getPackageName() == null) return;
+        if (event.getEventType() !=
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            return;
+        }
+
+        if (event.getPackageName() == null) return;
+
+        String pkg = event.getPackageName().toString();
+
+        if (pkg.equals(getPackageName())) {
+            launching = false;
+            return;
+        }
 
         SharedPreferences prefs =
             getSharedPreferences("StudyLock", MODE_PRIVATE);
 
-        long end = prefs.getLong("focus_end", 0);
+        boolean studying =
+            prefs.getBoolean("is_studying", false);
 
-        if (System.currentTimeMillis() >= end) return;
+        if (!studying || launching) return;
 
-        Set<String> apps = prefs.getStringSet(
-            "selectedApps", new HashSet<>());
+        Set<String> selected =
+            prefs.getStringSet("selectedApps", null);
 
-        String current =
-            event.getPackageName().toString();
+        if (selected == null || !selected.contains(pkg)) return;
 
-        if (apps == null || !apps.contains(current)) return;
+        launching = true;
 
-        if (current.equals(getPackageName())) return;
+        Intent intent = new Intent(this, BlockActivity.class);
+        intent.putExtra("blocked_app", pkg);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK |
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP);
 
-        long now = System.currentTimeMillis();
-
-        if (now - lastBlock < 1500) return;
-
-        lastBlock = now;
-
-        performGlobalAction(GLOBAL_ACTION_HOME);
+        startActivity(intent);
     }
 
     @Override
     public void onInterrupt() {
+        launching = false;
     }
 }

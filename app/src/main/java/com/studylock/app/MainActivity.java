@@ -32,48 +32,17 @@ public class MainActivity extends Activity {
     private int background = Color.rgb(8, 8, 25);
 
     @Override
-protected void onCreate(Bundle savedInstanceState) {
-    super.onCreate(savedInstanceState);
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
 
-    bildirimKanaliOlustur();
+        prefs = getSharedPreferences("StudyLock", MODE_PRIVATE);
 
-    if (Build.VERSION.SDK_INT >= 33) {
-        requestPermissions(
-            new String[]{
-                "android.permission.POST_NOTIFICATIONS"
-            },
-            100
-        );
-    }
+        selected.addAll(prefs.getStringSet(
+            "selectedApps", new HashSet<>()));
 
-    prefs = getSharedPreferences("StudyLock", MODE_PRIVATE);
-
-    selected.addAll(prefs.getStringSet(
-        "selectedApps", new HashSet<>()));
-
-    createLayout();
-    showHome();
-    restoreTimer();
-}private void bildirimKanaliOlustur() {
-    if (Build.VERSION.SDK_INT >= 26) {
-
-        NotificationChannel kanal =
-            new NotificationChannel(
-                "studylock",
-                "StudyLock Bildirimleri",
-                NotificationManager.IMPORTANCE_HIGH
-            );
-
-        kanal.setDescription(
-            "Ders çalışma ve günlük rapor bildirimleri"
-        );
-
-        NotificationManager manager =
-            getSystemService(NotificationManager.class);
-
-        manager.createNotificationChannel(kanal);
-    }
-    }
+        createLayout();
+        showHome();
+        restoreTimer();
     }
 
     private int dp(float value) {
@@ -117,21 +86,6 @@ protected void onCreate(Bundle savedInstanceState) {
         l.setGravity(Gravity.CENTER_VERTICAL);
         return l;
     }
-    private void bildirimKanaliOlustur() {
-    if (android.os.Build.VERSION.SDK_INT >= 26) {
-        android.app.NotificationChannel kanal =
-            new android.app.NotificationChannel(
-                "studylock",
-                "StudyLock Bildirimleri",
-                android.app.NotificationManager.IMPORTANCE_HIGH
-            );
-
-        android.app.NotificationManager manager =
-            getSystemService(android.app.NotificationManager.class);
-
-        manager.createNotificationChannel(kanal);
-    }
-    }
 
     private void createLayout() {
         root = vertical();
@@ -143,17 +97,20 @@ protected void onCreate(Bundle savedInstanceState) {
         scroll.setFillViewport(true);
         scroll.addView(content);
 
-        root.addView(scroll, new LinearLayout.LayoutParams(
-            -1, 0, 1
-        ));
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         LinearLayout nav = horizontal();
         nav.setPadding(dp(10), dp(12), dp(10), dp(12));
         nav.setBackgroundColor(Color.rgb(13, 13, 38));
 
-        nav.addView(navButton("⌂\nAna Sayfa", 0), new LinearLayout.LayoutParams(0, -2, 1));
-        nav.addView(navButton("▥\nAnaliz", 1), new LinearLayout.LayoutParams(0, -2, 1));
-        nav.addView(navButton("⚙\nAyarlar", 2), new LinearLayout.LayoutParams(0, -2, 1));
+        nav.addView(navButton("⌂\nAna Sayfa", 0),
+            new LinearLayout.LayoutParams(0, -2, 1));
+
+        nav.addView(navButton("▥\nAnaliz", 1),
+            new LinearLayout.LayoutParams(0, -2, 1));
+
+        nav.addView(navButton("⚙\nAyarlar", 2),
+            new LinearLayout.LayoutParams(0, -2, 1));
 
         root.addView(nav);
         setContentView(root);
@@ -163,11 +120,13 @@ protected void onCreate(Bundle savedInstanceState) {
         TextView t = text(label, 13, Color.LTGRAY);
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(5), dp(5), dp(5), dp(5));
+
         t.setOnClickListener(v -> {
             if (page == 0) showHome();
             if (page == 1) showAnalysis();
             if (page == 2) showSettings();
         });
+
         return t;
     }
 
@@ -178,6 +137,7 @@ protected void onCreate(Bundle savedInstanceState) {
 
         LinearLayout.LayoutParams p =
             new LinearLayout.LayoutParams(-1, -2);
+
         p.setMargins(0, dp(10), 0, dp(10));
         content.addView(c, p);
 
@@ -197,7 +157,8 @@ protected void onCreate(Bundle savedInstanceState) {
         TextView title = text("StudyLock", 27, white);
         title.setTypeface(null, Typeface.BOLD);
 
-        header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        header.addView(title,
+            new LinearLayout.LayoutParams(0, -2, 1));
 
         TextView settings = text("⚙", 27, blue);
         settings.setOnClickListener(v -> showSettings());
@@ -209,14 +170,18 @@ protected void onCreate(Bundle savedInstanceState) {
             "Bugün kendin için bir adım at.",
             14, Color.LTGRAY
         );
+
         subtitle.setPadding(0, dp(7), 0, dp(12));
         content.addView(subtitle);
 
         FrameLayout timerFrame = new FrameLayout(this);
+
         ring = new ProgressRing(this);
-        timerFrame.addView(ring, new FrameLayout.LayoutParams(
-            dp(270), dp(270), Gravity.CENTER
-        ));
+
+        timerFrame.addView(ring,
+            new FrameLayout.LayoutParams(
+                dp(270), dp(270), Gravity.CENTER
+            ));
 
         LinearLayout center = vertical();
         center.setGravity(Gravity.CENTER);
@@ -225,22 +190,24 @@ protected void onCreate(Bundle savedInstanceState) {
         timerText.setTypeface(null, Typeface.BOLD);
         timerText.setGravity(Gravity.CENTER);
 
-        TextView caption = text("Odaklanma Zamanı", 14, Color.LTGRAY);
+        TextView caption = text(
+            "Odaklanma Zamanı", 14, Color.LTGRAY
+        );
         caption.setGravity(Gravity.CENTER);
 
         center.addView(timerText);
         center.addView(caption);
 
-        timerFrame.addView(center, new FrameLayout.LayoutParams(
-            -1, -1, Gravity.CENTER
-        ));
+        timerFrame.addView(center,
+            new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
 
         content.addView(timerFrame);
 
         LinearLayout durationCard = card();
 
-        TextView durationTitle = text("Çalışma Süresi (dakika)", 14, white);
-        durationCard.addView(durationTitle);
+        durationCard.addView(text(
+            "Çalışma Süresi (dakika)", 14, white
+        ));
 
         LinearLayout controls = horizontal();
         controls.setGravity(Gravity.CENTER);
@@ -249,12 +216,16 @@ protected void onCreate(Bundle savedInstanceState) {
         Button minus = button("−");
         durationText = text(duration + " dk", 23, white);
         durationText.setGravity(Gravity.CENTER);
-
         Button plus = button("+");
 
-        controls.addView(minus, new LinearLayout.LayoutParams(dp(65), dp(48)));
-        controls.addView(durationText, new LinearLayout.LayoutParams(0, -2, 1));
-        controls.addView(plus, new LinearLayout.LayoutParams(dp(65), dp(48)));
+        controls.addView(minus,
+            new LinearLayout.LayoutParams(dp(65), dp(48)));
+
+        controls.addView(durationText,
+            new LinearLayout.LayoutParams(0, -2, 1));
+
+        controls.addView(plus,
+            new LinearLayout.LayoutParams(dp(65), dp(48)));
 
         durationCard.addView(controls);
 
@@ -263,10 +234,13 @@ protected void onCreate(Bundle savedInstanceState) {
 
         LinearLayout stats = card();
 
-        stats.addView(text("▥  Bugünkü İstatistikler", 17, white));
+        stats.addView(text(
+            "▥ Bugünkü İstatistikler", 17, white
+        ));
 
         statsText = text("", 15, Color.LTGRAY);
         statsText.setPadding(0, dp(12), 0, 0);
+
         stats.addView(statsText);
         updateStats();
 
@@ -291,12 +265,11 @@ protected void onCreate(Bundle savedInstanceState) {
         b.setTextColor(white);
         b.setAllCaps(false);
         b.setTextSize(14);
-        b.setBackground(shape(
-            Color.rgb(53, 38, 130), 16
-        ));
+        b.setBackground(shape(Color.rgb(53, 38, 130), 16));
 
         LinearLayout.LayoutParams p =
             new LinearLayout.LayoutParams(-1, dp(52));
+
         p.setMargins(0, dp(7), 0, dp(7));
         b.setLayoutParams(p);
 
@@ -304,7 +277,7 @@ protected void onCreate(Bundle savedInstanceState) {
     }
 
     private void changeDuration(int amount) {
-        if (timer != null && endTime > System.currentTimeMillis()) {
+        if (endTime > System.currentTimeMillis()) {
             Toast.makeText(this,
                 "Aktif seans sırasında süre değiştirilemez.",
                 Toast.LENGTH_SHORT).show();
@@ -330,6 +303,19 @@ protected void onCreate(Bundle savedInstanceState) {
             return;
         }
 
+        if (!isAccessibilityEnabled()) {
+            new AlertDialog.Builder(this)
+                .setTitle("İzin gerekli")
+                .setMessage("Uygulama kısıtlaması için StudyLock erişilebilirlik iznini açmalısın.")
+                .setPositiveButton("Ayarlara git", (d, w) ->
+                    startActivity(new Intent(
+                        Settings.ACTION_ACCESSIBILITY_SETTINGS
+                    )))
+                .setNegativeButton("İptal", null)
+                .show();
+            return;
+        }
+
         long now = System.currentTimeMillis();
         long time = duration * 60000L;
 
@@ -339,15 +325,32 @@ protected void onCreate(Bundle savedInstanceState) {
             .putLong("focus_end", endTime)
             .putLong("session_start", now)
             .putBoolean("session_recorded", false)
+            .putBoolean("is_studying", true)
             .apply();
 
         startCountdown(time);
+    }
+
+    private boolean isAccessibilityEnabled() {
+        int enabled = 0;
+
+        try {
+            enabled = Settings.Secure.getInt(
+                getContentResolver(),
+                Settings.Secure.ACCESSIBILITY_ENABLED
+            );
+        } catch (Settings.SettingNotFoundException e) {
+            return false;
+        }
+
+        return enabled == 1;
     }
 
     private void startCountdown(long time) {
         if (timer != null) timer.cancel();
 
         timer = new CountDownTimer(time, 1000) {
+
             @Override
             public void onTick(long millis) {
                 long m = millis / 60000;
@@ -375,11 +378,22 @@ protected void onCreate(Bundle savedInstanceState) {
         long end = prefs.getLong("focus_end", 0);
         long remaining = end - System.currentTimeMillis();
 
-        if (remaining > 0) {
+        if (remaining > 0 &&
+            prefs.getBoolean("is_studying", false)) {
+
             endTime = end;
             duration = Math.max(5,
                 (int)Math.ceil(remaining / 60000.0));
+
             startCountdown(remaining);
+
+        } else {
+            prefs.edit()
+                .putBoolean("is_studying", false)
+                .putLong("focus_end", 0)
+                .apply();
+
+            endTime = 0;
         }
     }
 
@@ -395,13 +409,12 @@ protected void onCreate(Bundle savedInstanceState) {
         }
 
         long start = prefs.getLong("session_start", 0);
+
         long minutes = Math.max(0,
             (System.currentTimeMillis() - start) / 60000);
 
         if (!prefs.getBoolean("session_recorded", false)) {
-            String key = new java.text.SimpleDateFormat(
-                "yyyyMMdd", Locale.getDefault()
-            ).format(new Date());
+            String key = todayKey();
 
             prefs.edit()
                 .putInt(key + "_minutes",
@@ -412,7 +425,11 @@ protected void onCreate(Bundle savedInstanceState) {
                 .apply();
         }
 
-        prefs.edit().putLong("focus_end", 0).apply();
+        prefs.edit()
+            .putLong("focus_end", 0)
+            .putBoolean("is_studying", false)
+            .apply();
+
         endTime = 0;
 
         if (timerText != null)
@@ -441,11 +458,8 @@ protected void onCreate(Bundle savedInstanceState) {
     private void updateStats() {
         if (statsText == null) return;
 
-        int minutes = prefs.getInt(
-            todayKey() + "_minutes", 0);
-
-        int sessions = prefs.getInt(
-            todayKey() + "_sessions", 0);
+        int minutes = prefs.getInt(todayKey() + "_minutes", 0);
+        int sessions = prefs.getInt(todayKey() + "_sessions", 0);
 
         statsText.setText(
             "Toplam çalışma: " + minutes + " dk\n" +
@@ -458,6 +472,7 @@ protected void onCreate(Bundle savedInstanceState) {
         intent.addCategory(Intent.CATEGORY_LAUNCHER);
 
         PackageManager pm = getPackageManager();
+
         List<ResolveInfo> list =
             pm.queryIntentActivities(intent, 0);
 
@@ -508,12 +523,15 @@ protected void onCreate(Bundle savedInstanceState) {
 
         LinearLayout c = card();
 
-        c.addView(text("🏆  Bugünkü Başarım", 19, white));
+        c.addView(text("🏆 Bugünkü Başarım", 19, white));
         c.addView(text(minutes + " dakika", 32, white));
-        c.addView(text(sessions + " tamamlanan seans", 15, Color.LTGRAY));
+        c.addView(text(
+            sessions + " tamamlanan seans", 15, Color.LTGRAY
+        ));
 
         LinearLayout advice = card();
-        advice.addView(text("💡  Günlük Özet", 18, white));
+
+        advice.addView(text("💡 Günlük Özet", 18, white));
 
         String message;
 
@@ -536,11 +554,13 @@ protected void onCreate(Bundle savedInstanceState) {
         content.addView(title);
 
         Button accessibility = button("Erişilebilirlik İznini Aç");
+
         accessibility.setOnClickListener(v ->
             startActivity(new Intent(
                 Settings.ACTION_ACCESSIBILITY_SETTINGS
             ))
         );
+
         content.addView(accessibility);
 
         Button apps = button("Engellenen Uygulamaları Düzenle");
@@ -578,7 +598,6 @@ protected void onCreate(Bundle savedInstanceState) {
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(dp(13));
             paint.setStrokeCap(Paint.Cap.ROUND);
-
             paint.setColor(Color.rgb(36, 30, 80));
 
             canvas.drawCircle(cx, cy, radius, paint);
@@ -597,6 +616,17 @@ protected void onCreate(Bundle savedInstanceState) {
                 360 * progress, false, paint);
 
             paint.setShader(null);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+
+        if (prefs != null) {
+            selected.clear();
+            selected.addAll(prefs.getStringSet(
+                "selectedApps", new HashSet<>()));
         }
     }
 

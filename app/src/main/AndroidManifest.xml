@@ -1,10 +1,7 @@
-
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
 
     <queries>
         <intent>
@@ -16,23 +13,24 @@
     <application
         android:allowBackup="true"
         android:label="StudyLock"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar"
-        android:supportsRtl="true">
-
-        <activity
-            android:name=".BlockActivity"
-            android:exported="false"/>
+        android:icon="@drawable/ic_studylock_logo"
+        android:roundIcon="@drawable/ic_studylock_logo"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme">
 
         <activity
             android:name=".MainActivity"
             android:exported="true">
-
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-
         </activity>
+
+        <activity
+            android:name=".BlockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"/>
 
         <receiver
             android:name=".SessionEndReceiver"
@@ -41,7 +39,8 @@
         <service
             android:name=".AppBlockAccessibilityService"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
-            android:exported="true">
+            android:exported="true"
+            android:label="StudyLock Engelleyici">
 
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService"/>

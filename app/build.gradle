@@ -1,4 +1,3 @@
-
 plugins {
     id 'com.android.application'
 }
@@ -10,7 +9,7 @@ android {
     defaultConfig {
         applicationId 'com.studylock.app'
         minSdk 23
-        targetSdk 35
+        targetSdk 32
         versionCode 1
         versionName '1.0'
     }

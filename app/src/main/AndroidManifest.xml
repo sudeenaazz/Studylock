@@ -1,164 +1,54 @@
 
-package com.studylock.app;
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-import android.accessibilityservice.AccessibilityService;
-import android.content.Intent;
-import android.content.SharedPreferences;
-import android.content.pm.ResolveInfo;
-import android.view.accessibility.AccessibilityEvent;
-import android.view.inputmethod.InputMethodInfo;
-import android.view.inputmethod.InputMethodManager;
-import android.telecom.TelecomManager;
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-import java.util.HashSet;
-import java.util.Set;
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
 
-public class AppBlockAccessibilityService
-        extends AccessibilityService {
+    <application
+        android:allowBackup="true"
+        android:label="StudyLock"
+        android:icon="@drawable/ic_studylock_logo"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme">
 
-    private long lastOpen = 0;
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
 
-    private Set<String> getProtectedPackages() {
+        <activity
+            android:name=".BlockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true" />
 
-        Set<String> safe = new HashSet<>();
+        <receiver
+            android:name=".SessionEndReceiver"
+            android:exported="false" />
 
-        // StudyLock her zaman açık kalır.
-        safe.add(getPackageName());
+        <service
+            android:name=".AppBlockAccessibilityService"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true"
+            android:label="StudyLock Engelleyici">
 
-        // Telefonun temel arayüzü ve ayarları.
-        safe.add("com.android.systemui");
-        safe.add("com.android.settings");
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
 
-        // İzin pencereleri.
-        safe.add("com.google.android.permissioncontroller");
-        safe.add("com.android.permissioncontroller");
-        safe.add("com.samsung.android.permissioncontroller");
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
 
-        // Ana ekran uygulaması.
-        try {
-            Intent home = new Intent(Intent.ACTION_MAIN);
-            home.addCategory(Intent.CATEGORY_HOME);
-
-            ResolveInfo info =
-                getPackageManager().resolveActivity(home, 0);
-
-            if (info != null && info.activityInfo != null) {
-                safe.add(info.activityInfo.packageName);
-            }
-        } catch (Exception ignored) {
-        }
-
-        // Telefonda etkin olan klavyeler.
-        try {
-            InputMethodManager imm =
-                (InputMethodManager)
-                getSystemService(INPUT_METHOD_SERVICE);
-
-            if (imm != null) {
-                for (InputMethodInfo ime :
-                        imm.getEnabledInputMethodList()) {
-                    safe.add(ime.getPackageName());
-                }
-            }
-        } catch (Exception ignored) {
-        }
-
-        // Varsayılan telefon ve arama uygulaması.
-        try {
-            TelecomManager telecom =
-                (TelecomManager)
-                getSystemService(TELECOM_SERVICE);
-
-            if (telecom != null) {
-                String dialer =
-                    telecom.getDefaultDialerPackage();
-
-                if (dialer != null) {
-                    safe.add(dialer);
-                }
-            }
-        } catch (Exception ignored) {
-        }
-
-        try {
-            Intent dial = new Intent(Intent.ACTION_DIAL);
-
-            ResolveInfo info =
-                getPackageManager().resolveActivity(dial, 0);
-
-            if (info != null && info.activityInfo != null) {
-                safe.add(info.activityInfo.packageName);
-            }
-        } catch (Exception ignored) {
-        }
-
-        return safe;
-    }
-
-    @Override
-    public void onAccessibilityEvent(AccessibilityEvent event) {
-
-        if (event == null ||
-            event.getEventType() !=
-            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            return;
-        }
-
-        SharedPreferences prefs =
-            getSharedPreferences(
-                MainActivity.PREFS,
-                MODE_PRIVATE);
-
-        long end = prefs.getLong(MainActivity.END, 0);
-
-        if (end <= System.currentTimeMillis()) {
-            return;
-        }
-
-        CharSequence packageName = event.getPackageName();
-
-        if (packageName == null) return;
-
-        String pkg = packageName.toString();
-
-        // Sadece temel telefon işlevlerini koru.
-        if (getProtectedPackages().contains(pkg)) {
-            return;
-        }
-
-        // Kullanıcının izin verdiği uygulamalar.
-        Set<String> allowed = new HashSet<>(
-            prefs.getStringSet(
-                MainActivity.SELECTED,
-                new HashSet<String>()));
-
-        if (allowed.contains(pkg)) {
-            return;
-        }
-
-        long now = System.currentTimeMillis();
-
-        if (now - lastOpen < 1500) {
-            return;
-        }
-
-        lastOpen = now;
-
-        Intent block = new Intent(
-            this,
-            BlockActivity.class);
-
-        block.addFlags(
-            Intent.FLAG_ACTIVITY_NEW_TASK |
-            Intent.FLAG_ACTIVITY_CLEAR_TOP |
-            Intent.FLAG_ACTIVITY_SINGLE_TOP);
-
-        block.putExtra("blocked_package", pkg);
-
-        startActivity(block);
-    }
-
-    @Override
-    public void onInterrupt() {
-    }
-}
+    </application>
+</manifest>

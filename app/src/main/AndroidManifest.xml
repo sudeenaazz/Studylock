@@ -13,8 +13,8 @@
     <application
         android:allowBackup="true"
         android:label="StudyLock"
-        android:icon="@drawable/ic_studylock_logo"
-        android:roundIcon="@drawable/ic_studylock_logo"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 

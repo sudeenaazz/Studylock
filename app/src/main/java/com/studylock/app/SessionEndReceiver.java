@@ -1,3 +1,4 @@
+
 package com.studylock.app;
 
 import android.content.*;
@@ -11,19 +12,21 @@ public class SessionEndReceiver extends BroadcastReceiver {
 
         SharedPreferences prefs =
             context.getSharedPreferences(
-                MainActivity.PREFS, Context.MODE_PRIVATE);
+                MainActivity.PREFS,
+                Context.MODE_PRIVATE);
 
         long end = prefs.getLong(MainActivity.END, 0);
 
-        if (end == 0 || end > System.currentTimeMillis()) {
+        if (end == 0 ||
+            end > System.currentTimeMillis()) {
             return;
         }
 
         long start = prefs.getLong(MainActivity.START, 0);
 
-        int minutes = start > 0 ?
-            (int)Math.max(0,
-                (end - start) / 60000L) : 0;
+        int minutes = start > 0
+            ? (int)Math.max(0, (end - start) / 60000L)
+            : 0;
 
         String today = new java.text.SimpleDateFormat(
             "yyyyMMdd",
@@ -33,11 +36,11 @@ public class SessionEndReceiver extends BroadcastReceiver {
         boolean same = today.equals(
             prefs.getString("statsDay", ""));
 
-        int sessions = same ?
-            prefs.getInt("sessions", 0) : 0;
+        int sessions = same
+            ? prefs.getInt("sessions", 0) : 0;
 
-        int total = same ?
-            prefs.getInt("totalMinutes", 0) : 0;
+        int total = same
+            ? prefs.getInt("totalMinutes", 0) : 0;
 
         prefs.edit()
             .putString("statsDay", today)
@@ -47,36 +50,52 @@ public class SessionEndReceiver extends BroadcastReceiver {
             .putLong(MainActivity.START, 0)
             .apply();
 
+        NotificationManager manager =
+            (NotificationManager)context.getSystemService(
+                Context.NOTIFICATION_SERVICE);
+
+        if (manager == null) return;
+
         if (Build.VERSION.SDK_INT >= 26) {
+
             NotificationChannel channel =
                 new NotificationChannel(
                     "studylock",
                     "StudyLock bildirimleri",
                     NotificationManager.IMPORTANCE_DEFAULT);
 
-            NotificationManager manager =
-                context.getSystemService(NotificationManager.class);
-
             manager.createNotificationChannel(channel);
         }
 
-        android.app.Notification notification =
-            new android.app.Notification.Builder(
-                context, "studylock")
-                .setSmallIcon(
-                    android.R.drawable.ic_lock_idle_alarm)
-                .setContentTitle("StudyLock • Süre tamamlandı!")
-                .setContentText(
-                    "Tebrikler! Odak oturumun tamamlandı.")
-                .setAutoCancel(true)
-                .build();
+        Notification notification;
 
-        NotificationManager manager =
-            (NotificationManager)context.getSystemService(
-                Context.NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT >= 26) {
 
-        if (manager != null) {
-            manager.notify(12, notification);
+            notification =
+                new Notification.Builder(context, "studylock")
+                    .setSmallIcon(
+                        android.R.drawable.ic_lock_idle_alarm)
+                    .setContentTitle(
+                        "StudyLock • Süre tamamlandı!")
+                    .setContentText(
+                        "Tebrikler! Odak oturumun tamamlandı.")
+                    .setAutoCancel(true)
+                    .build();
+
+        } else {
+
+            notification =
+                new Notification.Builder(context)
+                    .setSmallIcon(
+                        android.R.drawable.ic_lock_idle_alarm)
+                    .setContentTitle(
+                        "StudyLock • Süre tamamlandı!")
+                    .setContentText(
+                        "Tebrikler! Odak oturumun tamamlandı.")
+                    .setAutoCancel(true)
+                    .build();
         }
+
+        manager.notify(12, notification);
     }
 }

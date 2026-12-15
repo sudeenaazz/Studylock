@@ -15,19 +15,16 @@
         android:allowBackup="true"
         android:label="StudyLock"
         android:icon="@drawable/ic_studylock_logo"
-        android:roundIcon="@drawable/ic_studylock_logo"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
         <activity
             android:name=".MainActivity"
             android:exported="true">
-
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-
         </activity>
 
         <activity
@@ -52,9 +49,7 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service_config" />
-
         </service>
 
     </application>
-
 </manifest>

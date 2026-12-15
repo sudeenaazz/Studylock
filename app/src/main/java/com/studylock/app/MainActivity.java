@@ -11,7 +11,6 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.provider.Settings;
 import android.view.*;
-import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
 import android.text.*;
 
@@ -29,6 +28,7 @@ public class MainActivity extends Activity {
     LinearLayout root, appList;
     EditText duration, search;
     TextView timer, analysis, appCount;
+    TextView statusText;
 
     Handler handler = new Handler();
     Runnable ticker;
@@ -36,20 +36,30 @@ public class MainActivity extends Activity {
     ArrayList<ResolveInfo> allApps = new ArrayList<>();
     HashMap<String, CheckBox> appChecks = new HashMap<>();
 
-    int dark = 0xFF101126;
-    int panel = 0xFF1E203F;
-    int purple = 0xFF8963FF;
-    int cyan = 0xFF4AD2FF;
+    final int BG = 0xFFFFF7FA;
+    final int WHITE = 0xFFFFFFFF;
+    final int PINK = 0xFFF4A8C4;
+    final int DARK_PINK = 0xFFD96D99;
+    final int LIGHT_PINK = 0xFFFFE8F0;
+    final int TEXT = 0xFF593C4A;
+    final int MUTED = 0xFFAA8998;
+    final int BORDER = 0xFFF5DCE6;
 
     int dp(int n) {
         return (int)(n * getResources()
             .getDisplayMetrics().density);
     }
 
-    GradientDrawable shape(int color) {
+    GradientDrawable shape(int color, int radius) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
-        d.setCornerRadius(dp(16));
+        d.setCornerRadius(dp(radius));
+        return d;
+    }
+
+    GradientDrawable borderShape(int color, int stroke) {
+        GradientDrawable d = shape(color, 20);
+        d.setStroke(dp(1), stroke);
         return d;
     }
 
@@ -61,26 +71,35 @@ public class MainActivity extends Activity {
         return t;
     }
 
-    void space(int h) {
+    void space(int height) {
         View v = new View(this);
-        root.addView(v, new LinearLayout.LayoutParams(1, dp(h)));
+        root.addView(v,
+            new LinearLayout.LayoutParams(1, dp(height)));
     }
 
-    void heading(String value) {
-        TextView t = text(value, 16, cyan);
+    TextView heading(String value) {
+        TextView t = text(value, 17, TEXT);
         t.setTypeface(null, Typeface.BOLD);
-        root.addView(t);
-        space(8);
+        return t;
     }
 
-    Button button(String value) {
+    LinearLayout card() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(17), dp(17), dp(17), dp(17));
+        box.setBackground(borderShape(WHITE, BORDER));
+        return box;
+    }
+
+    Button button(String value, int color) {
         Button b = new Button(this);
         b.setText(value);
         b.setTextColor(Color.WHITE);
         b.setTextSize(14);
         b.setAllCaps(false);
         b.setTypeface(null, Typeface.BOLD);
-        b.setBackground(shape(purple));
+        b.setBackground(shape(color, 18));
+        b.setElevation(dp(2));
         return b;
     }
 
@@ -90,6 +109,16 @@ public class MainActivity extends Activity {
 
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
 
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
+
+        if (Build.VERSION.SDK_INT >= 23) {
+            getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR |
+                View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            );
+        }
+
         createChannel();
         requestNotificationPermission();
         createScreen();
@@ -98,90 +127,179 @@ public class MainActivity extends Activity {
     void createScreen() {
 
         ScrollView mainScroll = new ScrollView(this);
-        mainScroll.setBackgroundColor(dark);
+        mainScroll.setBackgroundColor(BG);
         mainScroll.setFillViewport(true);
 
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(20), dp(25), dp(20), dp(30));
+        root.setPadding(dp(20), dp(18), dp(20), dp(30));
 
         mainScroll.addView(root);
 
-        TextView logo = text("◈ STUDYLOCK", 29, cyan);
-        logo.setTypeface(null, Typeface.BOLD);
-        logo.setGravity(Gravity.CENTER);
-        root.addView(logo);
+        // LOGO VE BAŞLIK
 
-        TextView sub = text(
-            "Odaklan. Süreni yönet.", 14, 0xFFB9B9D3);
-        sub.setGravity(Gravity.CENTER);
-        root.addView(sub);
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER);
+        header.setOrientation(LinearLayout.VERTICAL);
 
-        space(25);
-        heading("ÇALIŞMA SÜRESİ");
+        ImageView logo = new ImageView(this);
+
+        try {
+            logo.setImageResource(R.drawable.ic_studylock_logo);
+        } catch (Exception e) {
+            logo.setImageResource(
+                android.R.drawable.ic_lock_idle_lock);
+        }
+
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+
+        header.addView(logo,
+            new LinearLayout.LayoutParams(dp(75), dp(75)));
+
+        TextView title = text("StudyLock", 29, DARK_PINK);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setGravity(Gravity.CENTER);
+        header.addView(title);
+
+        TextView subtitle = text(
+            "Odaklan • Çalış • Başar ✨", 14, MUTED);
+        subtitle.setGravity(Gravity.CENTER);
+        header.addView(subtitle);
+
+        root.addView(header);
+
+        space(22);
+
+        // ÇALIŞMA KARTI
+
+        LinearLayout studyCard = card();
+        studyCard.setBackground(shape(LIGHT_PINK, 25));
+
+        TextView studyTitle = text(
+            "♡  ÇALIŞMA ZAMANI", 16, DARK_PINK);
+        studyTitle.setTypeface(null, Typeface.BOLD);
+        studyTitle.setGravity(Gravity.CENTER);
+
+        studyCard.addView(studyTitle);
+
+        TextView timerLabel = text(
+            "Kendine ve hedeflerine odaklan", 13, MUTED);
+        timerLabel.setGravity(Gravity.CENTER);
+        timerLabel.setPadding(0, dp(8), 0, dp(12));
+        studyCard.addView(timerLabel);
+
+        timer = text("00:00:00", 38, TEXT);
+        timer.setTypeface(null, Typeface.BOLD);
+        timer.setGravity(Gravity.CENTER);
+        studyCard.addView(timer);
+
+        statusText = text(
+            "Yeni bir odak seansına hazır mısın?", 12, MUTED);
+        statusText.setGravity(Gravity.CENTER);
+        statusText.setPadding(0, dp(8), 0, dp(15));
+        studyCard.addView(statusText);
+
+        TextView durationLabel = text(
+            "Çalışma süresi (dakika)", 13, TEXT);
+        durationLabel.setTypeface(null, Typeface.BOLD);
+        studyCard.addView(durationLabel);
 
         duration = new EditText(this);
         duration.setSingleLine(true);
         duration.setInputType(2);
-        duration.setHint("Dakika (1-1440)");
-        duration.setTextColor(Color.WHITE);
-        duration.setHintTextColor(0xFFB9B9D3);
-        duration.setPadding(dp(14), 0, dp(14), 0);
-        duration.setBackground(shape(panel));
+        duration.setHint("Örn. 45");
+        duration.setTextColor(TEXT);
+        duration.setHintTextColor(MUTED);
+        duration.setTextSize(16);
+        duration.setGravity(Gravity.CENTER);
+        duration.setBackground(borderShape(WHITE, BORDER));
         duration.setText(String.valueOf(
             prefs.getInt("duration", 45)));
 
-        root.addView(duration,
-            new LinearLayout.LayoutParams(-1, dp(52)));
+        LinearLayout.LayoutParams durationParams =
+            new LinearLayout.LayoutParams(-1, dp(48));
+        durationParams.topMargin = dp(7);
 
-        space(12);
+        studyCard.addView(duration, durationParams);
 
-        timer = text("00:00:00", 30, Color.WHITE);
-        timer.setGravity(Gravity.CENTER);
-        timer.setTypeface(null, Typeface.BOLD);
-        root.addView(timer);
+        Button start = button("♡  ÇALIŞMAYI BAŞLAT", DARK_PINK);
+
+        LinearLayout.LayoutParams startParams =
+            new LinearLayout.LayoutParams(-1, dp(53));
+        startParams.topMargin = dp(14);
+
+        studyCard.addView(start, startParams);
+        start.setOnClickListener(v -> startStudy());
+
+        Button stop = button("ÇALIŞMAYI BİTİR", 0xFFE9B6C9);
+
+        LinearLayout.LayoutParams stopParams =
+            new LinearLayout.LayoutParams(-1, dp(48));
+        stopParams.topMargin = dp(9);
+
+        studyCard.addView(stop, stopParams);
+        stop.setOnClickListener(v -> stopStudy());
+
+        root.addView(studyCard,
+            new LinearLayout.LayoutParams(-1, -2));
 
         updateTimer();
 
-        space(24);
-        heading("İZİN VERİLEN UYGULAMALAR");
+        space(23);
 
-        TextView info = text(
-            "Sadece seçtiğin uygulamalar kullanılabilir.",
-            13, 0xFFB9B9D3);
-        root.addView(info);
+        // UYGULAMA SEÇİMİ
 
-        space(10);
+        root.addView(heading("Uygulama Seçimi ♡"));
+
+        TextView appInfo = text(
+            "Çalışma sırasında yalnızca izin verdiğin uygulamalar açık kalır.",
+            13, MUTED);
+        appInfo.setPadding(0, dp(6), 0, dp(12));
+        root.addView(appInfo);
+
+        LinearLayout appsCard = card();
+
+        TextView searchTitle = text(
+            "Uygulamalarını seç", 15, TEXT);
+        searchTitle.setTypeface(null, Typeface.BOLD);
+        appsCard.addView(searchTitle);
 
         search = new EditText(this);
         search.setSingleLine(true);
-        search.setHint("Uygulama ara...");
-        search.setTextColor(Color.WHITE);
-        search.setHintTextColor(0xFFB9B9D3);
-        search.setPadding(dp(14), 0, dp(14), 0);
-        search.setBackground(shape(panel));
+        search.setTextSize(14);
+        search.setHint("⌕  Uygulama ara...");
+        search.setTextColor(TEXT);
+        search.setHintTextColor(MUTED);
+        search.setPadding(dp(13), 0, dp(13), 0);
+        search.setBackground(borderShape(BG, BORDER));
 
-        root.addView(search,
-            new LinearLayout.LayoutParams(-1, dp(48)));
+        LinearLayout.LayoutParams searchParams =
+            new LinearLayout.LayoutParams(-1, dp(46));
+        searchParams.topMargin = dp(12);
 
-        appCount = text("Uygulamalar yükleniyor...", 13, cyan);
-        appCount.setPadding(0, dp(10), 0, dp(10));
-        root.addView(appCount);
+        appsCard.addView(search, searchParams);
+
+        appCount = text(
+            "Uygulamalar yükleniyor...", 12, DARK_PINK);
+        appCount.setPadding(0, dp(12), 0, dp(8));
+        appsCard.addView(appCount);
 
         ScrollView appScroll = new ScrollView(this);
-        appScroll.setBackground(shape(panel));
+        appScroll.setBackground(shape(BG, 15));
         appScroll.setFillViewport(false);
         appScroll.setVerticalScrollBarEnabled(true);
         appScroll.setNestedScrollingEnabled(false);
 
         appList = new LinearLayout(this);
         appList.setOrientation(LinearLayout.VERTICAL);
-        appList.setPadding(dp(12), dp(8), dp(12), dp(8));
+        appList.setPadding(dp(8), dp(8), dp(8), dp(8));
 
         appScroll.addView(appList);
 
-        root.addView(appScroll,
-            new LinearLayout.LayoutParams(-1, dp(350)));
+        appsCard.addView(appScroll,
+            new LinearLayout.LayoutParams(-1, dp(290)));
+
+        root.addView(appsCard);
 
         loadApps();
 
@@ -197,44 +315,57 @@ public class MainActivity extends Activity {
             public void afterTextChanged(Editable e) {}
         });
 
-        Button start = button("ÇALIŞMAYI BAŞLAT");
+        space(23);
 
-        LinearLayout.LayoutParams bp =
-            new LinearLayout.LayoutParams(-1, dp(54));
-        bp.topMargin = dp(18);
+        // GÜNLÜK İSTATİSTİK
 
-        root.addView(start, bp);
-        start.setOnClickListener(v -> startStudy());
+        root.addView(heading("Günlük İstatistik ✨"));
+        space(10);
 
-        Button stop = button("ÇALIŞMAYI BİTİR");
+        LinearLayout statsCard = card();
+        statsCard.setBackground(shape(WHITE, 22));
 
-        LinearLayout.LayoutParams sp =
-            new LinearLayout.LayoutParams(-1, dp(50));
-        sp.topMargin = dp(10);
+        TextView statsIcon = text("♡", 27, DARK_PINK);
+        statsIcon.setGravity(Gravity.CENTER);
+        statsCard.addView(statsIcon);
 
-        root.addView(stop, sp);
-        stop.setOnClickListener(v -> stopStudy());
+        analysis = text("", 15, TEXT);
+        analysis.setGravity(Gravity.CENTER);
+        analysis.setPadding(dp(8), dp(10), dp(8), dp(10));
+        statsCard.addView(analysis);
 
-        space(25);
-        heading("GÜNLÜK ANALİZ");
+        TextView motivation = text(
+            "Daha odaklı bir sen mümkün! 🌸", 13, DARK_PINK);
+        motivation.setGravity(Gravity.CENTER);
+        motivation.setPadding(0, dp(8), 0, dp(3));
+        statsCard.addView(motivation);
 
-        analysis = text("", 15, Color.WHITE);
-        analysis.setPadding(dp(14), dp(15), dp(14), dp(15));
-        analysis.setBackground(shape(panel));
-
-        root.addView(analysis);
+        root.addView(statsCard);
         updateAnalysis();
 
-        space(15);
+        space(20);
 
-        Button access = button("ENGELLEYİCİYİ ETKİNLEŞTİR");
-        root.addView(access);
+        // AYARLAR
+
+        Button access = button(
+            "⚙  ENGELLEYİCİ AYARLARI", PINK);
+
+        root.addView(access,
+            new LinearLayout.LayoutParams(-1, dp(50)));
 
         access.setOnClickListener(v -> {
             saveSelectedApps();
             startActivity(new Intent(
                 Settings.ACTION_ACCESSIBILITY_SETTINGS));
         });
+
+        space(12);
+
+        TextView footer = text(
+            "StudyLock ile küçük adımlar, büyük başarılar. ♡",
+            12, MUTED);
+        footer.setGravity(Gravity.CENTER);
+        root.addView(footer);
 
         setContentView(mainScroll);
     }
@@ -257,7 +388,6 @@ public class MainActivity extends Activity {
             new HashMap<>();
 
         for (ResolveInfo info : results) {
-
             if (info.activityInfo == null) continue;
 
             String pkg = info.activityInfo.packageName;
@@ -280,55 +410,34 @@ public class MainActivity extends Activity {
 
             String pkg = info.activityInfo.packageName;
 
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(5), dp(4), dp(5), dp(4));
-
-            ImageView icon = new ImageView(this);
-
-            try {
-                icon.setImageDrawable(info.loadIcon(pm));
-            } catch (Exception e) {
-                icon.setImageResource(
-                    android.R.drawable.sym_def_app_icon);
-            }
-
-            row.addView(icon,
-                new LinearLayout.LayoutParams(dp(38), dp(38)));
-
             CheckBox cb = new CheckBox(this);
             cb.setText(info.loadLabel(pm));
-            cb.setTextColor(Color.WHITE);
+            cb.setTextColor(TEXT);
             cb.setTextSize(14);
             cb.setTag(pkg);
+            cb.setMinHeight(dp(48));
             cb.setChecked(selected.contains(pkg));
             cb.setButtonTintList(
-                ColorStateList.valueOf(purple));
+                ColorStateList.valueOf(DARK_PINK));
 
-            row.addView(cb,
-                new LinearLayout.LayoutParams(0, dp(48), 1));
+            appChecks.put(pkg, cb);
 
             cb.setOnCheckedChangeListener((button, checked) -> {
                 saveSelectedApps();
                 updateAppCount();
             });
-
-            appChecks.put(pkg, cb);
-            appList.addView(row);
         }
 
+        filterApps("");
         updateAppCount();
     }
 
     void filterApps(String query) {
 
         String q = query.toLowerCase(Locale.ROOT);
-
         appList.removeAllViews();
 
         PackageManager pm = getPackageManager();
-
         int found = 0;
 
         for (ResolveInfo info : allApps) {
@@ -340,44 +449,43 @@ public class MainActivity extends Activity {
             }
 
             String pkg = info.activityInfo.packageName;
-
             CheckBox cb = appChecks.get(pkg);
 
-            if (cb != null) {
+            if (cb == null) continue;
 
-                LinearLayout row = new LinearLayout(this);
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setPadding(dp(5), dp(4), dp(5), dp(4));
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(5), dp(3), dp(5), dp(3));
 
-                ImageView icon = new ImageView(this);
+            ImageView icon = new ImageView(this);
 
-                try {
-                    icon.setImageDrawable(info.loadIcon(pm));
-                } catch (Exception e) {
-                    icon.setImageResource(
-                        android.R.drawable.sym_def_app_icon);
-                }
-
-                row.addView(icon,
-                    new LinearLayout.LayoutParams(dp(38), dp(38)));
-
-                if (cb.getParent() != null) {
-                    ((android.view.ViewGroup)cb.getParent())
-                        .removeView(cb);
-                }
-
-                row.addView(cb,
-                    new LinearLayout.LayoutParams(0, dp(48), 1));
-
-                appList.addView(row);
-                found++;
+            try {
+                icon.setImageDrawable(info.loadIcon(pm));
+            } catch (Exception e) {
+                icon.setImageResource(
+                    android.R.drawable.sym_def_app_icon);
             }
+
+            row.addView(icon,
+                new LinearLayout.LayoutParams(dp(34), dp(34)));
+
+            if (cb.getParent() != null) {
+                ((android.view.ViewGroup)cb.getParent())
+                    .removeView(cb);
+            }
+
+            row.addView(cb,
+                new LinearLayout.LayoutParams(0, dp(48), 1));
+
+            appList.addView(row);
+            found++;
         }
 
         if (found == 0) {
             TextView empty = text(
-                "Uygulama bulunamadı.", 14, Color.WHITE);
+                "Uygulama bulunamadı.", 14, MUTED);
+            empty.setPadding(dp(10), dp(15), dp(10), dp(15));
             appList.addView(empty);
         }
     }
@@ -390,9 +498,11 @@ public class MainActivity extends Activity {
             if (cb.isChecked()) selected++;
         }
 
-        appCount.setText(
-            "Bulunan: " + allApps.size() +
-            " | İzin verilen: " + selected);
+        if (appCount != null) {
+            appCount.setText(
+                "Toplam: " + allApps.size() +
+                "     İzin verilen: " + selected);
+        }
     }
 
     void saveSelectedApps() {
@@ -478,7 +588,7 @@ public class MainActivity extends Activity {
         updateTimer();
 
         Toast.makeText(this,
-            "Çalışma başladı!",
+            "Çalışma başladı! 🌸",
             Toast.LENGTH_SHORT).show();
     }
 
@@ -490,6 +600,7 @@ public class MainActivity extends Activity {
         if (end > System.currentTimeMillis() && start > 0) {
             int elapsed = (int)(
                 (System.currentTimeMillis() - start) / 60000L);
+
             saveStats(Math.max(0, elapsed));
         }
 
@@ -533,15 +644,19 @@ public class MainActivity extends Activity {
                         "%02d:%02d:%02d", h, m, s));
                 }
 
-                if (end > 0 && remaining == 0) {
-                    prefs.edit()
-                        .putLong(START, 0)
-                        .putLong(END, 0)
-                        .apply();
-                    saveStats((int)Math.max(0,
-                        (end - prefs.getLong(START, end)) / 60000L));
-                    updateAnalysis();
+                if (statusText != null) {
+                    if (end > System.currentTimeMillis()) {
+                        statusText.setText(
+                            "Odaklanma zamanı! 🌸");
+                    } else {
+                        statusText.setText(
+                            "Yeni bir odak seansına hazır mısın?");
+                    }
                 }
+
+                // Oturum bitince istatistik kaydını
+                // SessionEndReceiver gerçekleştirir.
+                // Böylece aynı oturum iki kez sayılmaz.
 
                 handler.postDelayed(this, 1000);
             }

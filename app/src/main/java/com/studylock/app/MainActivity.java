@@ -1,16 +1,18 @@
+
 package com.studylock.app;
 
 import android.app.*;
 import android.os.*;
 import android.content.*;
 import android.content.pm.*;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.provider.Settings;
-import android.net.Uri;
 import android.view.*;
 import android.widget.*;
+
 import java.util.*;
 
 public class MainActivity extends Activity {
@@ -21,9 +23,11 @@ public class MainActivity extends Activity {
     public static final String SELECTED = "selectedApps";
 
     SharedPreferences prefs;
+
     LinearLayout root, appList;
     EditText duration;
-    TextView timer, analysis;
+    TextView timer, analysis, appCount;
+
     Handler handler = new Handler();
     Runnable ticker;
 
@@ -35,14 +39,16 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+
         createChannel();
         requestNotificationPermission();
         createScreen();
     }
 
     int dp(int n) {
-        return (int)(n * getResources()
+        return (int) (n * getResources()
             .getDisplayMetrics().density);
     }
 
@@ -86,13 +92,16 @@ public class MainActivity extends Activity {
     }
 
     void createScreen() {
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(dark);
+
+        ScrollView mainScroll = new ScrollView(this);
+        mainScroll.setBackgroundColor(dark);
+        mainScroll.setFillViewport(true);
 
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(20), dp(25), dp(20), dp(30));
-        scroll.addView(root);
+
+        mainScroll.addView(root);
 
         TextView logo = text("◈ STUDYLOCK", 29, cyan);
         logo.setTypeface(null, Typeface.BOLD);
@@ -115,6 +124,7 @@ public class MainActivity extends Activity {
         duration.setHintTextColor(0xFFB9B9D3);
         duration.setPadding(dp(14), 0, dp(14), 0);
         duration.setBackground(shape(panel));
+
         duration.setText(String.valueOf(
             prefs.getInt("duration", 45)));
 
@@ -127,6 +137,7 @@ public class MainActivity extends Activity {
         timer.setGravity(Gravity.CENTER);
         timer.setTypeface(null, Typeface.BOLD);
         root.addView(timer);
+
         updateTimer();
 
         addSpace(24);
@@ -137,30 +148,44 @@ public class MainActivity extends Activity {
             13, 0xFFB9B9D3);
         root.addView(info);
 
+        appCount = text("Uygulamalar yükleniyor...", 13, cyan);
+        appCount.setPadding(0, dp(8), 0, dp(8));
+        root.addView(appCount);
+
+        ScrollView appScroll = new ScrollView(this);
+        appScroll.setBackground(shape(panel));
+
         appList = new LinearLayout(this);
         appList.setOrientation(LinearLayout.VERTICAL);
         appList.setPadding(dp(12), dp(8), dp(12), dp(8));
-        appList.setBackground(shape(panel));
 
-        LinearLayout.LayoutParams lp =
-            new LinearLayout.LayoutParams(-1, dp(270));
-        lp.topMargin = dp(10);
-        root.addView(appList, lp);
+        appScroll.addView(appList);
+
+        LinearLayout.LayoutParams appParams =
+            new LinearLayout.LayoutParams(-1, dp(320));
+
+        root.addView(appScroll, appParams);
 
         loadApps();
 
         Button start = button("ÇALIŞMAYI BAŞLAT");
+
         LinearLayout.LayoutParams bp =
             new LinearLayout.LayoutParams(-1, dp(54));
+
         bp.topMargin = dp(18);
         root.addView(start, bp);
+
         start.setOnClickListener(v -> startStudy());
 
         Button stop = button("ÇALIŞMAYI BİTİR");
+
         LinearLayout.LayoutParams sp =
             new LinearLayout.LayoutParams(-1, dp(50));
+
         sp.topMargin = dp(10);
         root.addView(stop, sp);
+
         stop.setOnClickListener(v -> stopStudy());
 
         addSpace(25);
@@ -169,6 +194,7 @@ public class MainActivity extends Activity {
         analysis = text("", 15, Color.WHITE);
         analysis.setPadding(dp(14), dp(15), dp(14), dp(15));
         analysis.setBackground(shape(panel));
+
         root.addView(analysis);
         updateAnalysis();
 
@@ -176,34 +202,74 @@ public class MainActivity extends Activity {
 
         Button access = button("ENGELLEYİCİYİ ETKİNLEŞTİR");
         root.addView(access);
-        access.setOnClickListener(v ->
-            startActivity(new Intent(
-                Settings.ACTION_ACCESSIBILITY_SETTINGS)));
 
-        setContentView(scroll);
+        access.setOnClickListener(v -> {
+            saveSelectedApps();
+
+            startActivity(new Intent(
+                Settings.ACTION_ACCESSIBILITY_SETTINGS));
+        });
+
+        setContentView(mainScroll);
     }
 
     void loadApps() {
+
         appList.removeAllViews();
 
         PackageManager pm = getPackageManager();
+
         Intent query = new Intent(Intent.ACTION_MAIN);
         query.addCategory(Intent.CATEGORY_LAUNCHER);
 
-        List<ResolveInfo> apps =
+        List<ResolveInfo> results =
             pm.queryIntentActivities(query, 0);
+
+        Map<String, ResolveInfo> uniqueApps =
+            new HashMap<>();
+
+        for (ResolveInfo info : results) {
+            if (info.activityInfo == null) continue;
+
+            String pkg = info.activityInfo.packageName;
+
+            if (!pkg.equals(getPackageName())) {
+                uniqueApps.put(pkg, info);
+            }
+        }
+
+        List<ResolveInfo> apps =
+            new ArrayList<>(uniqueApps.values());
 
         Collections.sort(apps, (a, b) ->
             a.loadLabel(pm).toString().compareToIgnoreCase(
                 b.loadLabel(pm).toString()));
 
-        Set<String> selected =
-            prefs.getStringSet(SELECTED, new HashSet<>());
+        Set<String> selected = new HashSet<>(
+            prefs.getStringSet(SELECTED, new HashSet<>()));
 
         for (ResolveInfo info : apps) {
+
             String pkg = info.activityInfo.packageName;
 
-            if (pkg.equals(getPackageName())) continue;
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(5), dp(4), dp(5), dp(4));
+
+            ImageView icon = new ImageView(this);
+
+            try {
+                icon.setImageDrawable(info.loadIcon(pm));
+            } catch (Exception e) {
+                icon.setImageResource(
+                    android.R.drawable.sym_def_app_icon);
+            }
+
+            LinearLayout.LayoutParams iconParams =
+                new LinearLayout.LayoutParams(dp(38), dp(38));
+
+            row.addView(icon, iconParams);
 
             CheckBox cb = new CheckBox(this);
             cb.setText(info.loadLabel(pm));
@@ -213,30 +279,66 @@ public class MainActivity extends Activity {
             cb.setChecked(selected.contains(pkg));
 
             cb.setButtonTintList(
-                android.content.res.ColorStateList.valueOf(purple));
+                ColorStateList.valueOf(purple));
 
-            appList.addView(cb);
+            LinearLayout.LayoutParams cbParams =
+                new LinearLayout.LayoutParams(
+                    0, dp(48), 1);
+
+            row.addView(cb, cbParams);
+
+            appList.addView(row);
+        }
+
+        appCount.setText(
+            "Bulunan uygulama: " + apps.size());
+        
+        if (apps.isEmpty()) {
+            TextView empty = text(
+                "Başlatılabilir uygulama bulunamadı.",
+                14, Color.WHITE);
+
+            appList.addView(empty);
         }
     }
 
     void saveSelectedApps() {
+
         Set<String> selected = new HashSet<>();
 
         for (int i = 0; i < appList.getChildCount(); i++) {
-            View v = appList.getChildAt(i);
 
-            if (v instanceof CheckBox) {
-                CheckBox cb = (CheckBox)v;
-                if (cb.isChecked()) {
-                    selected.add((String)cb.getTag());
+            View row = appList.getChildAt(i);
+
+            if (row instanceof LinearLayout) {
+
+                LinearLayout layout = (LinearLayout) row;
+
+                for (int j = 0;
+                     j < layout.getChildCount(); j++) {
+
+                    View child = layout.getChildAt(j);
+
+                    if (child instanceof CheckBox) {
+
+                        CheckBox cb = (CheckBox) child;
+
+                        if (cb.isChecked()) {
+                            selected.add(
+                                (String) cb.getTag());
+                        }
+                    }
                 }
             }
         }
 
-        prefs.edit().putStringSet(SELECTED, selected).apply();
+        prefs.edit()
+            .putStringSet(SELECTED, selected)
+            .apply();
     }
 
     void startStudy() {
+
         int minutes;
 
         try {
@@ -258,8 +360,8 @@ public class MainActivity extends Activity {
 
         saveSelectedApps();
 
-        Set<String> selected =
-            prefs.getStringSet(SELECTED, new HashSet<>());
+        Set<String> selected = new HashSet<>(
+            prefs.getStringSet(SELECTED, new HashSet<>()));
 
         if (selected.isEmpty()) {
             Toast.makeText(this,
@@ -269,14 +371,18 @@ public class MainActivity extends Activity {
         }
 
         if (!isAccessibilityEnabled()) {
+
             new AlertDialog.Builder(this)
                 .setTitle("Engelleyici gerekli")
-                .setMessage("StudyLock uygulama engelleyicisini açmak için Erişilebilirlik ayarlarına git.")
+                .setMessage(
+                    "StudyLock engelleyicisini açmak için " +
+                    "Erişilebilirlik ayarlarına git.")
                 .setPositiveButton("Ayarlara git",
                     (d, w) -> startActivity(new Intent(
                         Settings.ACTION_ACCESSIBILITY_SETTINGS)))
                 .setNegativeButton("İptal", null)
                 .show();
+
             return;
         }
 
@@ -290,23 +396,28 @@ public class MainActivity extends Activity {
             .apply();
 
         scheduleEnd(end);
+
         showNotification(
             "StudyLock başladı",
             "Odak süren başladı. Başarılar!");
 
         updateTimer();
+
         Toast.makeText(this,
             "Çalışma başladı!",
             Toast.LENGTH_SHORT).show();
     }
 
     void stopStudy() {
+
         long start = prefs.getLong(START, 0);
         long end = prefs.getLong(END, 0);
 
         if (end > System.currentTimeMillis() && start > 0) {
-            int elapsed = (int)(
+
+            int elapsed = (int) (
                 (System.currentTimeMillis() - start) / 60000L);
+
             saveStats(Math.max(0, elapsed));
         }
 
@@ -325,16 +436,22 @@ public class MainActivity extends Activity {
     }
 
     void updateTimer() {
-        if (ticker != null) handler.removeCallbacks(ticker);
+
+        if (ticker != null) {
+            handler.removeCallbacks(ticker);
+        }
 
         ticker = new Runnable() {
             @Override
             public void run() {
+
                 long end = prefs.getLong(END, 0);
+
                 long remaining = Math.max(
                     0, end - System.currentTimeMillis());
 
                 long seconds = remaining / 1000;
+
                 long h = seconds / 3600;
                 long m = (seconds % 3600) / 60;
                 long s = seconds % 60;
@@ -357,7 +474,9 @@ public class MainActivity extends Activity {
     }
 
     void scheduleEnd(long end) {
-        Intent i = new Intent(this, SessionEndReceiver.class);
+
+        Intent i = new Intent(
+            this, SessionEndReceiver.class);
 
         PendingIntent pi = PendingIntent.getBroadcast(
             this, 100, i,
@@ -374,7 +493,9 @@ public class MainActivity extends Activity {
     }
 
     void cancelAlarm() {
-        Intent i = new Intent(this, SessionEndReceiver.class);
+
+        Intent i = new Intent(
+            this, SessionEndReceiver.class);
 
         PendingIntent pi = PendingIntent.getBroadcast(
             this, 100, i,
@@ -384,10 +505,13 @@ public class MainActivity extends Activity {
         AlarmManager am = (AlarmManager)
             getSystemService(ALARM_SERVICE);
 
-        if (am != null) am.cancel(pi);
+        if (am != null) {
+            am.cancel(pi);
+        }
     }
 
     void saveStats(int minutes) {
+
         String today = new java.text.SimpleDateFormat(
             "yyyyMMdd", Locale.US).format(new Date());
 
@@ -408,6 +532,7 @@ public class MainActivity extends Activity {
     }
 
     void updateAnalysis() {
+
         if (analysis == null) return;
 
         String today = new java.text.SimpleDateFormat(
@@ -424,21 +549,26 @@ public class MainActivity extends Activity {
 
         analysis.setText(
             "Tamamlanan oturum: " + sessions +
-            "\nToplam odak süresi: " + minutes + " dakika");
+            "\nToplam odak süresi: " + minutes +
+            " dakika");
     }
 
     boolean isAccessibilityEnabled() {
+
         String services = Settings.Secure.getString(
             getContentResolver(),
             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
 
         return services != null &&
-            services.contains(getPackageName() + "/" +
+            services.contains(
+                getPackageName() + "/" +
                 AppBlockAccessibilityService.class.getName());
     }
 
     void createChannel() {
+
         if (Build.VERSION.SDK_INT >= 26) {
+
             NotificationChannel channel =
                 new NotificationChannel(
                     "studylock",
@@ -451,6 +581,7 @@ public class MainActivity extends Activity {
     }
 
     void requestNotificationPermission() {
+
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(
                 "android.permission.POST_NOTIFICATIONS") !=
@@ -464,25 +595,46 @@ public class MainActivity extends Activity {
     }
 
     void showNotification(String title, String message) {
-        android.app.Notification notification =
-            new android.app.Notification.Builder(
-                this, "studylock")
-                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                .setContentTitle(title)
-                .setContentText(message)
-                .setAutoCancel(true)
-                .build();
+
+        android.app.Notification notification;
+
+        if (Build.VERSION.SDK_INT >= 26) {
+
+            notification =
+                new android.app.Notification.Builder(
+                    this, "studylock")
+                    .setSmallIcon(
+                        android.R.drawable.ic_lock_idle_alarm)
+                    .setContentTitle(title)
+                    .setContentText(message)
+                    .setAutoCancel(true)
+                    .build();
+
+        } else {
+
+            notification =
+                new android.app.Notification.Builder(this)
+                    .setSmallIcon(
+                        android.R.drawable.ic_lock_idle_alarm)
+                    .setContentTitle(title)
+                    .setContentText(message)
+                    .setAutoCancel(true)
+                    .build();
+        }
 
         NotificationManager nm =
-            (NotificationManager)getSystemService(
-                NOTIFICATION_SERVICE);
+            (NotificationManager)
+                getSystemService(NOTIFICATION_SERVICE);
 
-        if (nm != null) nm.notify(1, notification);
+        if (nm != null) {
+            nm.notify(1, notification);
+        }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+
         if (prefs != null) {
             if (timer != null) updateTimer();
             if (analysis != null) updateAnalysis();
@@ -491,7 +643,11 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (ticker != null) handler.removeCallbacks(ticker);
+
+        if (ticker != null) {
+            handler.removeCallbacks(ticker);
+        }
+
         super.onDestroy();
     }
-            }
+}

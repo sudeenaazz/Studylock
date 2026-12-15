@@ -1,84 +1,102 @@
-
 package com.studylock.app;
 
 import android.app.Activity;
 import android.os.Bundle;
-import android.os.Handler;
-import android.widget.TextView;
+import android.content.*;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
-import android.widget.LinearLayout;
+import android.widget.*;
 
 public class BlockActivity extends Activity {
 
-    private Handler handler = new Handler();
-    private TextView timerText;
-    private int seconds = 10;
-
-    private Runnable countdown = new Runnable() {
-        @Override
-        public void run() {
-
-            timerText.setText(
-                "Çalışma zamanı!\n\n" +
-                seconds + " saniye sonra çalışma ekranına dönüyorsun."
-            );
-
-            seconds--;
-
-            if (seconds >= 0) {
-                handler.postDelayed(this, 1000);
-            } else {
-                android.content.Intent intent =
-                    new android.content.Intent(
-                        BlockActivity.this,
-                        MainActivity.class
-                    );
-
-                intent.addFlags(
-                    android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP |
-                    android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
-                );
-
-                startActivity(intent);
-                finish();
-            }
-        }
-    };
-
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
 
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setGravity(Gravity.CENTER);
-        layout.setBackgroundColor(Color.rgb(8, 8, 25));
-        layout.setPadding(30, 30, 30, 30);
+        getWindow().setStatusBarColor(0xFF101126);
+        getWindow().setNavigationBarColor(0xFF101126);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setGravity(Gravity.CENTER);
+        root.setPadding(30, 30, 30, 30);
+        root.setBackgroundColor(0xFF101126);
+
+        TextView logo = new TextView(this);
+        logo.setText("◈");
+        logo.setTextSize(75);
+        logo.setTextColor(0xFF54D7FF);
+        logo.setGravity(Gravity.CENTER);
+        root.addView(logo);
 
         TextView title = new TextView(this);
-        title.setText("🔒 STUDYLOCK");
-        title.setTextSize(30);
+        title.setText("ŞİMDİ ÇALIŞMA ZAMANI!");
+        title.setTextSize(24);
         title.setTextColor(Color.WHITE);
+        title.setTypeface(null, Typeface.BOLD);
         title.setGravity(Gravity.CENTER);
+        root.addView(title);
 
-        timerText = new TextView(this);
-        timerText.setTextColor(Color.WHITE);
-        timerText.setTextSize(20);
-        timerText.setGravity(Gravity.CENTER);
-        timerText.setPadding(0, 35, 0, 0);
+        TextView message = new TextView(this);
+        message.setText(
+            "\nBu uygulama odak süren bitene kadar engellendi.\n\n" +
+            "Hedeflerine odaklan. Başarabilirsin!");
+        message.setTextSize(16);
+        message.setTextColor(0xFFB9B9D3);
+        message.setGravity(Gravity.CENTER);
+        root.addView(message);
 
-        layout.addView(title);
-        layout.addView(timerText);
+        TextView time = new TextView(this);
+        time.setTextColor(0xFF54D7FF);
+        time.setTextSize(22);
+        time.setGravity(Gravity.CENTER);
+        root.addView(time);
 
-        setContentView(layout);
+        long end = getSharedPreferences(
+            MainActivity.PREFS, MODE_PRIVATE)
+            .getLong(MainActivity.END, 0);
 
-        handler.post(countdown);
+        long remaining = Math.max(
+            0, end - System.currentTimeMillis());
+
+        time.setText(
+            "\nKalan süre: " +
+            (remaining / 60000) + " dakika");
+
+        Button home = new Button(this);
+        home.setText("ANA EKRANA DÖN");
+        home.setTextColor(Color.WHITE);
+
+        GradientDrawable button = new GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            new int[]{0xFF8963FF, 0xFF4AD2FF});
+
+        button.setCornerRadius(25);
+        home.setBackground(button);
+
+        LinearLayout.LayoutParams p =
+            new LinearLayout.LayoutParams(-1, 60);
+        p.topMargin = 30;
+
+        root.addView(home, p);
+
+        home.setOnClickListener(v -> goHome());
+
+        setContentView(root);
+    }
+
+    private void goHome() {
+        Intent i = new Intent(Intent.ACTION_MAIN);
+        i.addCategory(Intent.CATEGORY_HOME);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivity(i);
+        finish();
     }
 
     @Override
-    protected void onDestroy() {
-        handler.removeCallbacks(countdown);
-        super.onDestroy();
+    public void onBackPressed() {
+        goHome();
     }
 }

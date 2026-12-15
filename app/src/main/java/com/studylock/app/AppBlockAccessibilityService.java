@@ -1,13 +1,18 @@
+
 package com.studylock.app;
 
 import android.accessibilityservice.AccessibilityService;
-import android.content.*;
+import android.content.Intent;
+import android.content.SharedPreferences;
 import android.view.accessibility.AccessibilityEvent;
+
+import java.util.HashSet;
+import java.util.Set;
 
 public class AppBlockAccessibilityService
         extends AccessibilityService {
 
-    long lastOpen = 0;
+    private long lastOpen = 0;
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
@@ -19,23 +24,40 @@ public class AppBlockAccessibilityService
         }
 
         SharedPreferences prefs =
-            getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE);
+            getSharedPreferences(
+                MainActivity.PREFS, MODE_PRIVATE);
 
         long end = prefs.getLong(MainActivity.END, 0);
 
-        if (end <= System.currentTimeMillis()) return;
+        if (end <= System.currentTimeMillis()) {
+            return;
+        }
 
-        CharSequence name = event.getPackageName();
+        CharSequence packageName = event.getPackageName();
 
-        if (name == null) return;
+        if (packageName == null) return;
 
-        String pkg = name.toString();
+        String pkg = packageName.toString();
 
+        // StudyLock her zaman erişilebilir.
         if (pkg.equals(getPackageName())) return;
 
-        if (!prefs.getStringSet(
-            MainActivity.SELECTED, new java.util.HashSet<>())
-            .contains(pkg)) return;
+        // Temel telefon ve sistem ekranlarını koru.
+        if (pkg.equals("com.android.systemui") ||
+            pkg.equals("com.android.settings") ||
+            pkg.equals("com.google.android.permissioncontroller") ||
+            pkg.equals("com.android.permissioncontroller")) {
+            return;
+        }
+
+        // Kullanıcının izin verdiği uygulamalar.
+        Set<String> allowed = new HashSet<>(
+            prefs.getStringSet(
+                MainActivity.SELECTED,
+                new HashSet<>()));
+
+        // İzin verilen uygulamaları engelleme.
+        if (allowed.contains(pkg)) return;
 
         long now = System.currentTimeMillis();
 
@@ -43,7 +65,9 @@ public class AppBlockAccessibilityService
 
         lastOpen = now;
 
-        Intent block = new Intent(this, BlockActivity.class);
+        Intent block = new Intent(
+            this, BlockActivity.class);
+
         block.addFlags(
             Intent.FLAG_ACTIVITY_NEW_TASK |
             Intent.FLAG_ACTIVITY_CLEAR_TOP |
@@ -57,4 +81,4 @@ public class AppBlockAccessibilityService
     @Override
     public void onInterrupt() {
     }
-        }
+}

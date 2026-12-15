@@ -4,8 +4,6 @@ package com.studylock.app;
 import android.accessibilityservice.AccessibilityService;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.pm.ApplicationInfo;
-import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.inputmethod.InputMethodInfo;
@@ -24,35 +22,33 @@ public class AppBlockAccessibilityService
 
         Set<String> safe = new HashSet<>();
 
-        // StudyLock
+        // StudyLock her zaman açık kalır.
         safe.add(getPackageName());
 
-        // Temel sistem ekranları
+        // Telefonun temel arayüzü ve ayarları.
         safe.add("com.android.systemui");
         safe.add("com.android.settings");
+
+        // İzin pencereleri.
         safe.add("com.google.android.permissioncontroller");
         safe.add("com.android.permissioncontroller");
-        safe.add("com.google.android.packageinstaller");
-        safe.add("com.android.packageinstaller");
+        safe.add("com.samsung.android.permissioncontroller");
 
-        PackageManager pm = getPackageManager();
-
-        // Ana ekran uygulaması
+        // Ana ekran uygulaması.
         try {
             Intent home = new Intent(Intent.ACTION_MAIN);
             home.addCategory(Intent.CATEGORY_HOME);
 
             ResolveInfo info =
-                pm.resolveActivity(home, 0);
+                getPackageManager().resolveActivity(home, 0);
 
-            if (info != null &&
-                info.activityInfo != null) {
+            if (info != null && info.activityInfo != null) {
                 safe.add(info.activityInfo.packageName);
             }
         } catch (Exception ignored) {
         }
 
-        // Klavye uygulamaları
+        // Telefonda etkin olan klavyeler.
         try {
             InputMethodManager imm =
                 (InputMethodManager)
@@ -67,7 +63,7 @@ public class AppBlockAccessibilityService
         } catch (Exception ignored) {
         }
 
-        // Varsayılan telefon uygulaması
+        // Varsayılan telefon ve arama uygulaması.
         try {
             TelecomManager telecom =
                 (TelecomManager)
@@ -84,35 +80,19 @@ public class AppBlockAccessibilityService
         } catch (Exception ignored) {
         }
 
-        // Telefon arama ekranı
         try {
             Intent dial = new Intent(Intent.ACTION_DIAL);
 
             ResolveInfo info =
-                pm.resolveActivity(dial, 0);
+                getPackageManager().resolveActivity(dial, 0);
 
-            if (info != null &&
-                info.activityInfo != null) {
+            if (info != null && info.activityInfo != null) {
                 safe.add(info.activityInfo.packageName);
             }
         } catch (Exception ignored) {
         }
 
         return safe;
-    }
-
-    private boolean isSystemApp(String pkg) {
-
-        try {
-            ApplicationInfo info =
-                getPackageManager().getApplicationInfo(pkg, 0);
-
-            return (info.flags & ApplicationInfo.FLAG_SYSTEM) != 0
-                || (info.flags & ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0;
-
-        } catch (Exception e) {
-            return true;
-        }
     }
 
     @Override
@@ -141,17 +121,12 @@ public class AppBlockAccessibilityService
 
         String pkg = packageName.toString();
 
-        // Korunan uygulamalar
+        // Sadece temel telefon işlevlerini koru.
         if (getProtectedPackages().contains(pkg)) {
             return;
         }
 
-        // Sistem uygulamalarını engelleme
-        if (isSystemApp(pkg)) {
-            return;
-        }
-
-        // İzin verilen uygulamalar
+        // Kullanıcının izin verdiği uygulamalar.
         Set<String> allowed = new HashSet<>(
             prefs.getStringSet(
                 MainActivity.SELECTED,

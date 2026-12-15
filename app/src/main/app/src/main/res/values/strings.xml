@@ -1,6 +1,4 @@
 <resources>
     <string name="app_name">StudyLock</string>
-    <string name="accessibility_description">
-        StudyLock seçtiğin uygulamaları çalışma süresince engeller.
-    </string>
+    <string name="accessibility_description">StudyLock uygulama engelleme hizmeti</string>
 </resources>

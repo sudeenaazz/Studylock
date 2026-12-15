@@ -11,7 +11,9 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.provider.Settings;
 import android.view.*;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
+import android.text.*;
 
 import java.util.*;
 
@@ -25,30 +27,22 @@ public class MainActivity extends Activity {
     SharedPreferences prefs;
 
     LinearLayout root, appList;
-    EditText duration;
+    EditText duration, search;
     TextView timer, analysis, appCount;
 
     Handler handler = new Handler();
     Runnable ticker;
+
+    ArrayList<ResolveInfo> allApps = new ArrayList<>();
+    HashMap<String, CheckBox> appChecks = new HashMap<>();
 
     int dark = 0xFF101126;
     int panel = 0xFF1E203F;
     int purple = 0xFF8963FF;
     int cyan = 0xFF4AD2FF;
 
-    @Override
-    protected void onCreate(Bundle b) {
-        super.onCreate(b);
-
-        prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-
-        createChannel();
-        requestNotificationPermission();
-        createScreen();
-    }
-
     int dp(int n) {
-        return (int) (n * getResources()
+        return (int)(n * getResources()
             .getDisplayMetrics().density);
     }
 
@@ -67,17 +61,16 @@ public class MainActivity extends Activity {
         return t;
     }
 
-    void addSpace(int height) {
+    void space(int h) {
         View v = new View(this);
-        root.addView(v, new LinearLayout.LayoutParams(
-            1, dp(height)));
+        root.addView(v, new LinearLayout.LayoutParams(1, dp(h)));
     }
 
     void heading(String value) {
         TextView t = text(value, 16, cyan);
         t.setTypeface(null, Typeface.BOLD);
         root.addView(t);
-        addSpace(8);
+        space(8);
     }
 
     Button button(String value) {
@@ -89,6 +82,17 @@ public class MainActivity extends Activity {
         b.setTypeface(null, Typeface.BOLD);
         b.setBackground(shape(purple));
         return b;
+    }
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+
+        prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+
+        createChannel();
+        requestNotificationPermission();
+        createScreen();
     }
 
     void createScreen() {
@@ -113,7 +117,7 @@ public class MainActivity extends Activity {
         sub.setGravity(Gravity.CENTER);
         root.addView(sub);
 
-        addSpace(25);
+        space(25);
         heading("ÇALIŞMA SÜRESİ");
 
         duration = new EditText(this);
@@ -124,14 +128,13 @@ public class MainActivity extends Activity {
         duration.setHintTextColor(0xFFB9B9D3);
         duration.setPadding(dp(14), 0, dp(14), 0);
         duration.setBackground(shape(panel));
-
         duration.setText(String.valueOf(
             prefs.getInt("duration", 45)));
 
         root.addView(duration,
             new LinearLayout.LayoutParams(-1, dp(52)));
 
-        addSpace(12);
+        space(12);
 
         timer = text("00:00:00", 30, Color.WHITE);
         timer.setGravity(Gravity.CENTER);
@@ -140,20 +143,36 @@ public class MainActivity extends Activity {
 
         updateTimer();
 
-        addSpace(24);
-        heading("ENGELLENECEK UYGULAMALAR");
+        space(24);
+        heading("İZİN VERİLEN UYGULAMALAR");
 
         TextView info = text(
-            "Sadece işaretlediğin uygulamalar engellenir.",
+            "Sadece seçtiğin uygulamalar kullanılabilir.",
             13, 0xFFB9B9D3);
         root.addView(info);
 
+        space(10);
+
+        search = new EditText(this);
+        search.setSingleLine(true);
+        search.setHint("Uygulama ara...");
+        search.setTextColor(Color.WHITE);
+        search.setHintTextColor(0xFFB9B9D3);
+        search.setPadding(dp(14), 0, dp(14), 0);
+        search.setBackground(shape(panel));
+
+        root.addView(search,
+            new LinearLayout.LayoutParams(-1, dp(48)));
+
         appCount = text("Uygulamalar yükleniyor...", 13, cyan);
-        appCount.setPadding(0, dp(8), 0, dp(8));
+        appCount.setPadding(0, dp(10), 0, dp(10));
         root.addView(appCount);
 
         ScrollView appScroll = new ScrollView(this);
         appScroll.setBackground(shape(panel));
+        appScroll.setFillViewport(false);
+        appScroll.setVerticalScrollBarEnabled(true);
+        appScroll.setNestedScrollingEnabled(false);
 
         appList = new LinearLayout(this);
         appList.setOrientation(LinearLayout.VERTICAL);
@@ -161,34 +180,42 @@ public class MainActivity extends Activity {
 
         appScroll.addView(appList);
 
-        LinearLayout.LayoutParams appParams =
-            new LinearLayout.LayoutParams(-1, dp(320));
-
-        root.addView(appScroll, appParams);
+        root.addView(appScroll,
+            new LinearLayout.LayoutParams(-1, dp(350)));
 
         loadApps();
+
+        search.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(
+                CharSequence s, int st, int c, int a) {}
+
+            public void onTextChanged(
+                CharSequence s, int st, int before, int count) {
+                filterApps(s.toString());
+            }
+
+            public void afterTextChanged(Editable e) {}
+        });
 
         Button start = button("ÇALIŞMAYI BAŞLAT");
 
         LinearLayout.LayoutParams bp =
             new LinearLayout.LayoutParams(-1, dp(54));
-
         bp.topMargin = dp(18);
-        root.addView(start, bp);
 
+        root.addView(start, bp);
         start.setOnClickListener(v -> startStudy());
 
         Button stop = button("ÇALIŞMAYI BİTİR");
 
         LinearLayout.LayoutParams sp =
             new LinearLayout.LayoutParams(-1, dp(50));
-
         sp.topMargin = dp(10);
-        root.addView(stop, sp);
 
+        root.addView(stop, sp);
         stop.setOnClickListener(v -> stopStudy());
 
-        addSpace(25);
+        space(25);
         heading("GÜNLÜK ANALİZ");
 
         analysis = text("", 15, Color.WHITE);
@@ -198,14 +225,13 @@ public class MainActivity extends Activity {
         root.addView(analysis);
         updateAnalysis();
 
-        addSpace(15);
+        space(15);
 
         Button access = button("ENGELLEYİCİYİ ETKİNLEŞTİR");
         root.addView(access);
 
         access.setOnClickListener(v -> {
             saveSelectedApps();
-
             startActivity(new Intent(
                 Settings.ACTION_ACCESSIBILITY_SETTINGS));
         });
@@ -216,6 +242,8 @@ public class MainActivity extends Activity {
     void loadApps() {
 
         appList.removeAllViews();
+        allApps.clear();
+        appChecks.clear();
 
         PackageManager pm = getPackageManager();
 
@@ -225,30 +253,30 @@ public class MainActivity extends Activity {
         List<ResolveInfo> results =
             pm.queryIntentActivities(query, 0);
 
-        Map<String, ResolveInfo> uniqueApps =
+        HashMap<String, ResolveInfo> unique =
             new HashMap<>();
 
         for (ResolveInfo info : results) {
+
             if (info.activityInfo == null) continue;
 
             String pkg = info.activityInfo.packageName;
 
             if (!pkg.equals(getPackageName())) {
-                uniqueApps.put(pkg, info);
+                unique.put(pkg, info);
             }
         }
 
-        List<ResolveInfo> apps =
-            new ArrayList<>(uniqueApps.values());
+        allApps.addAll(unique.values());
 
-        Collections.sort(apps, (a, b) ->
+        Collections.sort(allApps, (a, b) ->
             a.loadLabel(pm).toString().compareToIgnoreCase(
                 b.loadLabel(pm).toString()));
 
         Set<String> selected = new HashSet<>(
             prefs.getStringSet(SELECTED, new HashSet<>()));
 
-        for (ResolveInfo info : apps) {
+        for (ResolveInfo info : allApps) {
 
             String pkg = info.activityInfo.packageName;
 
@@ -266,10 +294,8 @@ public class MainActivity extends Activity {
                     android.R.drawable.sym_def_app_icon);
             }
 
-            LinearLayout.LayoutParams iconParams =
-                new LinearLayout.LayoutParams(dp(38), dp(38));
-
-            row.addView(icon, iconParams);
+            row.addView(icon,
+                new LinearLayout.LayoutParams(dp(38), dp(38)));
 
             CheckBox cb = new CheckBox(this);
             cb.setText(info.loadLabel(pm));
@@ -277,58 +303,107 @@ public class MainActivity extends Activity {
             cb.setTextSize(14);
             cb.setTag(pkg);
             cb.setChecked(selected.contains(pkg));
-
             cb.setButtonTintList(
                 ColorStateList.valueOf(purple));
 
-            LinearLayout.LayoutParams cbParams =
-                new LinearLayout.LayoutParams(
-                    0, dp(48), 1);
+            row.addView(cb,
+                new LinearLayout.LayoutParams(0, dp(48), 1));
 
-            row.addView(cb, cbParams);
+            cb.setOnCheckedChangeListener((button, checked) -> {
+                saveSelectedApps();
+                updateAppCount();
+            });
 
+            appChecks.put(pkg, cb);
             appList.addView(row);
         }
 
-        appCount.setText(
-            "Bulunan uygulama: " + apps.size());
-        
-        if (apps.isEmpty()) {
-            TextView empty = text(
-                "Başlatılabilir uygulama bulunamadı.",
-                14, Color.WHITE);
+        updateAppCount();
+    }
 
+    void filterApps(String query) {
+
+        String q = query.toLowerCase(Locale.ROOT);
+
+        appList.removeAllViews();
+
+        PackageManager pm = getPackageManager();
+
+        int found = 0;
+
+        for (ResolveInfo info : allApps) {
+
+            String label = info.loadLabel(pm).toString();
+
+            if (!label.toLowerCase(Locale.ROOT).contains(q)) {
+                continue;
+            }
+
+            String pkg = info.activityInfo.packageName;
+
+            CheckBox cb = appChecks.get(pkg);
+
+            if (cb != null) {
+
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(dp(5), dp(4), dp(5), dp(4));
+
+                ImageView icon = new ImageView(this);
+
+                try {
+                    icon.setImageDrawable(info.loadIcon(pm));
+                } catch (Exception e) {
+                    icon.setImageResource(
+                        android.R.drawable.sym_def_app_icon);
+                }
+
+                row.addView(icon,
+                    new LinearLayout.LayoutParams(dp(38), dp(38)));
+
+                if (cb.getParent() != null) {
+                    ((android.view.ViewGroup)cb.getParent())
+                        .removeView(cb);
+                }
+
+                row.addView(cb,
+                    new LinearLayout.LayoutParams(0, dp(48), 1));
+
+                appList.addView(row);
+                found++;
+            }
+        }
+
+        if (found == 0) {
+            TextView empty = text(
+                "Uygulama bulunamadı.", 14, Color.WHITE);
             appList.addView(empty);
         }
+    }
+
+    void updateAppCount() {
+
+        int selected = 0;
+
+        for (CheckBox cb : appChecks.values()) {
+            if (cb.isChecked()) selected++;
+        }
+
+        appCount.setText(
+            "Bulunan: " + allApps.size() +
+            " | İzin verilen: " + selected);
     }
 
     void saveSelectedApps() {
 
         Set<String> selected = new HashSet<>();
 
-        for (int i = 0; i < appList.getChildCount(); i++) {
+        for (Map.Entry<String, CheckBox> entry :
+            appChecks.entrySet()) {
 
-            View row = appList.getChildAt(i);
-
-            if (row instanceof LinearLayout) {
-
-                LinearLayout layout = (LinearLayout) row;
-
-                for (int j = 0;
-                     j < layout.getChildCount(); j++) {
-
-                    View child = layout.getChildAt(j);
-
-                    if (child instanceof CheckBox) {
-
-                        CheckBox cb = (CheckBox) child;
-
-                        if (cb.isChecked()) {
-                            selected.add(
-                                (String) cb.getTag());
-                        }
-                    }
-                }
+            if (entry.getValue().isChecked()) {
+                selected.add(entry.getKey());
             }
         }
 
@@ -365,7 +440,7 @@ public class MainActivity extends Activity {
 
         if (selected.isEmpty()) {
             Toast.makeText(this,
-                "En az bir uygulama seçmelisin.",
+                "En az bir uygulamaya izin vermelisin.",
                 Toast.LENGTH_SHORT).show();
             return;
         }
@@ -375,8 +450,7 @@ public class MainActivity extends Activity {
             new AlertDialog.Builder(this)
                 .setTitle("Engelleyici gerekli")
                 .setMessage(
-                    "StudyLock engelleyicisini açmak için " +
-                    "Erişilebilirlik ayarlarına git.")
+                    "StudyLock engelleyicisini etkinleştirmelisin.")
                 .setPositiveButton("Ayarlara git",
                     (d, w) -> startActivity(new Intent(
                         Settings.ACTION_ACCESSIBILITY_SETTINGS)))
@@ -414,10 +488,8 @@ public class MainActivity extends Activity {
         long end = prefs.getLong(END, 0);
 
         if (end > System.currentTimeMillis() && start > 0) {
-
-            int elapsed = (int) (
+            int elapsed = (int)(
                 (System.currentTimeMillis() - start) / 60000L);
-
             saveStats(Math.max(0, elapsed));
         }
 
@@ -442,7 +514,6 @@ public class MainActivity extends Activity {
         }
 
         ticker = new Runnable() {
-            @Override
             public void run() {
 
                 long end = prefs.getLong(END, 0);
@@ -463,6 +534,12 @@ public class MainActivity extends Activity {
                 }
 
                 if (end > 0 && remaining == 0) {
+                    prefs.edit()
+                        .putLong(START, 0)
+                        .putLong(END, 0)
+                        .apply();
+                    saveStats((int)Math.max(0,
+                        (end - prefs.getLong(START, end)) / 60000L));
                     updateAnalysis();
                 }
 
@@ -475,16 +552,15 @@ public class MainActivity extends Activity {
 
     void scheduleEnd(long end) {
 
-        Intent i = new Intent(
-            this, SessionEndReceiver.class);
+        Intent i = new Intent(this, SessionEndReceiver.class);
 
         PendingIntent pi = PendingIntent.getBroadcast(
             this, 100, i,
             PendingIntent.FLAG_UPDATE_CURRENT |
             PendingIntent.FLAG_IMMUTABLE);
 
-        AlarmManager am = (AlarmManager)
-            getSystemService(ALARM_SERVICE);
+        AlarmManager am =
+            (AlarmManager)getSystemService(ALARM_SERVICE);
 
         if (am != null) {
             am.setAndAllowWhileIdle(
@@ -494,20 +570,17 @@ public class MainActivity extends Activity {
 
     void cancelAlarm() {
 
-        Intent i = new Intent(
-            this, SessionEndReceiver.class);
+        Intent i = new Intent(this, SessionEndReceiver.class);
 
         PendingIntent pi = PendingIntent.getBroadcast(
             this, 100, i,
             PendingIntent.FLAG_UPDATE_CURRENT |
             PendingIntent.FLAG_IMMUTABLE);
 
-        AlarmManager am = (AlarmManager)
-            getSystemService(ALARM_SERVICE);
+        AlarmManager am =
+            (AlarmManager)getSystemService(ALARM_SERVICE);
 
-        if (am != null) {
-            am.cancel(pi);
-        }
+        if (am != null) am.cancel(pi);
     }
 
     void saveStats(int minutes) {
@@ -518,11 +591,8 @@ public class MainActivity extends Activity {
         boolean same = today.equals(
             prefs.getString("statsDay", ""));
 
-        int sessions = same ?
-            prefs.getInt("sessions", 0) : 0;
-
-        int total = same ?
-            prefs.getInt("totalMinutes", 0) : 0;
+        int sessions = same ? prefs.getInt("sessions", 0) : 0;
+        int total = same ? prefs.getInt("totalMinutes", 0) : 0;
 
         prefs.edit()
             .putString("statsDay", today)
@@ -541,16 +611,12 @@ public class MainActivity extends Activity {
         boolean same = today.equals(
             prefs.getString("statsDay", ""));
 
-        int sessions = same ?
-            prefs.getInt("sessions", 0) : 0;
-
-        int minutes = same ?
-            prefs.getInt("totalMinutes", 0) : 0;
+        int sessions = same ? prefs.getInt("sessions", 0) : 0;
+        int minutes = same ? prefs.getInt("totalMinutes", 0) : 0;
 
         analysis.setText(
             "Tamamlanan oturum: " + sessions +
-            "\nToplam odak süresi: " + minutes +
-            " dakika");
+            "\nToplam odak süresi: " + minutes + " dakika");
     }
 
     boolean isAccessibilityEnabled() {
@@ -588,9 +654,8 @@ public class MainActivity extends Activity {
                 PackageManager.PERMISSION_GRANTED) {
 
             requestPermissions(
-                new String[]{
-                    "android.permission.POST_NOTIFICATIONS"
-                }, 10);
+                new String[]{"android.permission.POST_NOTIFICATIONS"},
+                10);
         }
     }
 
@@ -623,12 +688,10 @@ public class MainActivity extends Activity {
         }
 
         NotificationManager nm =
-            (NotificationManager)
-                getSystemService(NOTIFICATION_SERVICE);
+            (NotificationManager)getSystemService(
+                NOTIFICATION_SERVICE);
 
-        if (nm != null) {
-            nm.notify(1, notification);
-        }
+        if (nm != null) nm.notify(1, notification);
     }
 
     @Override
